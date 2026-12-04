@@ -61,7 +61,7 @@ test('two people chat live with mentions, replies, typing and unread', async ({ 
   await expect(john.getByRole('heading', { name: `${table} other` })).toBeVisible();
   await stef.getByPlaceholder(/Message the table/).fill('are you there?');
   await stef.getByPlaceholder(/Message the table/).press('Enter');
-  const tableButton = john.getByRole('button', { name: new RegExp(`^# ${table}\\s*1$`) });
+  const tableButton = john.getByRole('button', { name: new RegExp(`^${table}\\s*1$`) });
   await expect(tableButton).toBeVisible();
   await tableButton.click();
   await expect(john.getByText('New', { exact: true })).toBeVisible();

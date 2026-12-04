@@ -45,6 +45,7 @@ export function EditorArea({ tableId }: { tableId: string }) {
               key={t}
               role="tab"
               aria-selected={t === active}
+              data-dirty={Boolean(dirty)}
               title={t}
               className={`group flex h-10 shrink-0 items-center gap-1.5 border-r border-border px-3 text-xs ${
                 t === active

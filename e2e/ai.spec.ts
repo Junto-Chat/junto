@@ -115,7 +115,7 @@ test('Stop cancels a running AI, and a stopped helper shows offline', async ({ b
   } finally {
     stop(helper);
   }
-  await expect(johnsAi(john)).toContainText('offline', { timeout: 15_000 });
+  await expect(johnsAi(john).locator('span[title="offline"]')).toBeVisible({ timeout: 15_000 });
   await tagJohnsClaude(john, 'are you there?');
   await expect(john.getByText("John's Claude is offline. John, start your helper.")).toBeVisible();
 });
@@ -135,7 +135,7 @@ test('/new: handoff summary, archived session, a fresh one in the drawer', async
 
     await john.getByPlaceholder(/Message the table/).fill('/new');
     await john.getByPlaceholder(/Message the table/).press('Enter');
-    await expect(john.getByText("John started a new session for John's Claude.")).toBeVisible({
+    await expect(john.getByText("John started a new session for John's Claude:")).toBeVisible({
       timeout: 20_000,
     });
     await john.getByText('Handoff summary', { exact: true }).click();

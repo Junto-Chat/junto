@@ -38,9 +38,9 @@ test('edit, save and see live changes across two browsers', async ({ browser }) 
   await john.locator('.monaco-editor').first().click();
   await expect(john.locator('.monaco-editor.focused')).toBeVisible(); // slow CI: wait for focus before typing
   await john.keyboard.type('Hello from John');
-  await expect(john.getByRole('tab', { name: 'hello.txt' })).toContainText('●');
+  await expect(john.getByRole('tab', { name: 'hello.txt' })).toHaveAttribute('data-dirty', 'true');
   await john.keyboard.press('Control+S');
-  await expect(john.getByRole('tab', { name: 'hello.txt' })).not.toContainText('●');
+  await expect(john.getByRole('tab', { name: 'hello.txt' })).toHaveAttribute('data-dirty', 'false');
   await expect.poll(() => readFileSync(join(repo, 'hello.txt'), 'utf8')).toBe('Hello from John');
 
   // Stef opens the table and sees the file and its content.
