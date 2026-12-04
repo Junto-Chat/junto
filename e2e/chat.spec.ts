@@ -172,6 +172,6 @@ test('archived tables disappear and can be restored', async ({ browser }) => {
   john.once('dialog', (d) => void d.accept());
   await john.getByRole('button', { name: 'Archive table' }).click();
   await expect(john.getByRole('button', { name: new RegExp(table) })).toHaveCount(0);
-  await john.getByLabel('Show archived').check();
+  await john.getByRole('button', { name: 'Show archived' }).click();
   await expect(john.getByRole('button', { name: new RegExp(table) })).toBeVisible();
 });

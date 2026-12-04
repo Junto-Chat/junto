@@ -13,7 +13,7 @@ if (missing.length > 0) {
 }
 
 const config = loadConfig();
-const app = await buildApp(config);
+const app = await buildApp(config, { defaultTable: true });
 if (!config.githubClientId)
   app.log.warn(
     'No GitHub OAuth App client ID: Connect GitHub is off (set JUNTO_GITHUB_CLIENT_ID).',

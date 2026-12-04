@@ -238,6 +238,7 @@ The first version is dev-focused: chat, a file viewer and editor, a git panel an
 - Multiple tables per room server. **Each table is bound to one repo directory** in `/workspace/<table-slug>`.
 - **Visibility:** every tailnet user who can reach the server sees every non-archived table. A `table_members` row is created the first time a user opens (reads) a table; it holds their unread marker.
 - Create table: name, plus repo source (clone from URL using the **creator's GitHub connection** (F10), or init empty). Rename and archive tables.
+- A fresh install gets one default table, `round-table`, with an empty repo and no remote, created for the first user to sign in. Once only (ADR 0054).
 - Messages: markdown (GFM), code blocks with syntax highlighting, inline file links (`path/to/file.ts:42` → opens in the editor), and replies (quote).
 - `@mentions` with autocomplete for humans and AIs. Mentions are stored in the message body as tokens, `<@user:<userId>>` for a human and `<@ai:<ownerUserId>>` for a user's AI, so renames and names with spaces can't break them (ADR 0007). The UI renders them as chips; the helper renders them as `@Name` for Claude. Mentioning a human notifies them. Mentioning **your own AI** triggers an AI run (F4).
 - Message kinds: `chat` (human), `ai` (AI reply), `ai_activity` (collapsible tool/command log attached to an AI run), `change_feed` (F7), `system`.

@@ -1,4 +1,4 @@
-import { PencilLine, Plus } from 'lucide-react';
+import { Archive, PencilLine, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { cn } from '../../lib/cn';
 import { buttonClass } from '../ui/button';
@@ -36,14 +36,28 @@ export function TableList() {
     <section className="pt-3">
       <div className="flex items-center justify-between px-2 pb-1">
         <h2 className="font-sans text-[13px] font-semibold text-muted-foreground">Tables</h2>
-        <button
-          className="flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"
-          onClick={() => setCreating((v) => !v)}
-          title="New table"
-          aria-label="New table"
-        >
-          <Plus className="size-4" />
-        </button>
+        <div className="flex items-center gap-0.5">
+          <button
+            className={cn(
+              'flex size-6 items-center justify-center rounded-md hover:bg-sidebar-accent hover:text-sidebar-foreground',
+              showArchived ? 'bg-sidebar-accent text-sidebar-foreground' : 'text-muted-foreground',
+            )}
+            onClick={() => void setShowArchived(!showArchived)}
+            title={showArchived ? 'Hide archived tables' : 'Show archived tables'}
+            aria-label="Show archived"
+            aria-pressed={showArchived}
+          >
+            <Archive className="size-4" />
+          </button>
+          <button
+            className="flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"
+            onClick={() => setCreating((v) => !v)}
+            title="New table"
+            aria-label="New table"
+          >
+            <Plus className="size-4" />
+          </button>
+        </div>
       </div>
       {creating && (
         <form
@@ -121,15 +135,6 @@ export function TableList() {
           <li className="px-2 py-1 text-sm text-muted-foreground">No tables yet.</li>
         )}
       </ul>
-      <label className="flex items-center gap-2 px-2 py-2 text-xs text-muted-foreground">
-        <input
-          type="checkbox"
-          className="accent-brand"
-          checked={showArchived}
-          onChange={(e) => void setShowArchived(e.target.checked)}
-        />
-        Show archived
-      </label>
     </section>
   );
 }

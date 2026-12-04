@@ -66,6 +66,8 @@ export type AppDeps = {
   jobs?: boolean;
   /** File watchers. Tests turn them off unless they test them. */
   watch?: boolean;
+  /** Seed an empty "round-table" for the first person to sign in (ADR 0054). Production only. */
+  defaultTable?: boolean;
 };
 
 export async function buildApp(config: Config, deps: AppDeps = {}): Promise<FastifyInstance> {
@@ -100,6 +102,24 @@ export async function buildApp(config: Config, deps: AppDeps = {}): Promise<Fast
     if (req.identity) req.user = svc.users.upsert(req.identity);
     done();
   });
+  if (deps.defaultTable) {
+    // Once per install, on the first signed-in request. Deleting or archiving it later keeps it gone.
+    let seeding = false;
+    app.addHook('preHandler', async (req) => {
+      if (!req.user || seeding || svc.settings.get('defaultTableSeeded', false)) return;
+      seeding = true;
+      try {
+        svc.settings.set('defaultTableSeeded', true);
+        if (svc.tables.listFor(req.user.id, true).length === 0)
+          await svc.repos.createTable('round-table', req.user.id, null);
+      } catch (e) {
+        svc.settings.set('defaultTableSeeded', false);
+        req.log.warn(e, 'default table');
+      } finally {
+        seeding = false;
+      }
+    });
+  }
 
   // An upgrade request that gets an ordinary HTTP reply (401/403/400) was refused. Close its
   // socket once the reply is written, or it stays open (it's detached from the HTTP server).
