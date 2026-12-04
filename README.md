@@ -11,7 +11,7 @@
 
 <p align="center">
   Tag your AI in chat: Claude Code, Codex, Hermes Agent, or opencode with DeepSeek, OpenRouter or Ollama. It works in the same live workspace as your teammates and their AIs.<br>
-  Self-hosted, private to your tailnet, and paid for by nobody but you.
+  Free, self-hosted and private to your tailnet. You only pay for the AI subscriptions or keys you already have.
 </p>
 
 <p align="center">
