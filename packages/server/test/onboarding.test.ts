@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { Invite, SetupChecklist } from '@junto/shared';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import pkg from '../package.json' with { type: 'json' };
 import { as, JOHN, makeApp, STEF } from './helpers';
 
 let app: FastifyInstance;
@@ -48,7 +49,7 @@ describe('setup checklist', () => {
       avatarUrl: null,
     });
     app.services.helperStatus.hello(me.id, {
-      version: '0.0.0',
+      version: pkg.version,
       claudeOk: true,
       claudeVersion: '2.1.330',
       sshOk: true,
@@ -75,7 +76,7 @@ describe('setup checklist', () => {
     });
     const hello = (sha256: string | null) =>
       app.services.helperStatus.hello(me.id, {
-        version: '0.0.0', // same version: only the binary tells them apart
+        version: pkg.version, // same version: only the binary tells them apart
         claudeOk: true,
         claudeVersion: '2.1.330',
         sshOk: true,
