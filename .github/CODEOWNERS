@@ -1,0 +1,6 @@
+# Every change needs review from a maintainer. Pair with branch protection:
+# "Require review from Code Owners".
+*                @samhux @stefchrono
+/.github/        @samhux @stefchrono
+/docker/         @samhux @stefchrono
+/docs/SPEC.md    @samhux @stefchrono
