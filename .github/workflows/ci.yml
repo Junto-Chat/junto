@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: sudo apt-get install -y --no-install-recommends ripgrep
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+
+  e2e:
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: sudo apt-get install -y --no-install-recommends ripgrep
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: test-results/
+          retention-days: 7
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dorny/paths-filter@v3
+        id: changes
+        with:
+          filters: |
+            images:
+              - 'docker/**'
+              - 'packages/**'
+              - 'pnpm-lock.yaml'
+      - name: Build junto-app image
+        if: steps.changes.outputs.images == 'true'
+        run: docker build -f docker/app/Dockerfile -t junto/app:ci .
+      - name: Build junto-workspace image
+        if: steps.changes.outputs.images == 'true'
+        run: docker build -f docker/workspace/Dockerfile -t junto/workspace:ci .
+      - name: Image sizes
+        if: steps.changes.outputs.images == 'true'
+        run: docker image ls 'junto/*'
+      - name: App image must not contain the dev fake identity
+        if: steps.changes.outputs.images == 'true'
+        run: '! docker run --rm --entrypoint grep junto/app:ci -rq JUNTO_DEV_FAKE_IDENTITY /app'

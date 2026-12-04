@@ -1,0 +1,45 @@
+// Junto tailnet policy (SPEC F1, ADR 0022). Admin console → Access controls.
+//
+// Fresh tailnet (still the default policy)? Replace the whole file with this one.
+// Already have your own rules? Add each "Junto" block to the END of the matching section of your file (create the
+// section if it's missing), skip the blocks marked "fresh tailnet only", and DELETE the default allow-all rule if
+// it's still there: { "action": "accept", "src": ["*"], "dst": ["*:*"] }. Its "*" includes the workspace container.
+//
+// Adding someone to the Room later = adding their tailnet login to group:junto.
+{
+  // ── add to the end of "groups" ──
+  "groups": {
+    // Junto: people who can use the Room (chat, workspace SSH). `junto up` fills in the host's login.
+    "group:junto": ["__HOST_LOGIN__"],
+  },
+
+  // ── add to the end of "tagOwners" ──
+  "tagOwners": {
+    // Junto: the Room's two containers
+    "tag:junto-app": ["autogroup:admin"],
+    "tag:junto-ws": ["autogroup:admin"],
+  },
+
+  // ── add to the end of "grants" ──
+  "grants": [
+    // Junto: the Room's people reach both room containers.
+    // NOTHING from tag:junto-ws: the workspace (AIs with sudo) can't open connections to anyone.
+    { "src": ["group:junto"], "dst": ["tag:junto-app", "tag:junto-ws"], "ip": ["*"] },
+    // fresh tailnet only: people reach each other's devices (stands in for the deleted allow-all)
+    { "src": ["autogroup:member"], "dst": ["autogroup:member"], "ip": ["*"] },
+  ],
+
+  // ── add to the end of "ssh" ──
+  "ssh": [
+    // Junto: the Room's people (and their AIs) SSH into the workspace as dev.
+    // "accept", not "check": the AI's SSH is non-interactive and can't answer a re-auth prompt.
+    { "action": "accept", "src": ["group:junto"], "dst": ["tag:junto-ws"], "users": ["dev"] },
+    // fresh tailnet only: the default rule (SSH into your own devices), kept
+    {
+      "action": "check",
+      "src": ["autogroup:member"],
+      "dst": ["autogroup:self"],
+      "users": ["autogroup:nonroot", "root"],
+    },
+  ],
+}

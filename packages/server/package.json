@@ -1,0 +1,38 @@
+{
+  "name": "@junto/server",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "files": [
+    "dist",
+    "migrations"
+  ],
+  "scripts": {
+    "dev": "tsx watch src/dev/main.dev.ts",
+    "build": "tsup && sh scripts/assert-no-dev-code.sh dist",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fastify/compress": "^9.3.0",
+    "@fastify/static": "^10.1.12",
+    "@fastify/websocket": "^11.3.7",
+    "better-sqlite3": "^13.2.0",
+    "chokidar": "^6.0.0",
+    "fastify": "^5.12.8",
+    "fastify-type-provider-zod": "^7.0.0",
+    "sharp": "0.35.5",
+    "strip-ansi": "^7.2.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@junto/shared": "workspace:*",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/ws": "^8.18.2",
+    "tsup": "^9.0.0",
+    "tsx": "^4.23.15",
+    "ws": "^8.23.0"
+  }
+}

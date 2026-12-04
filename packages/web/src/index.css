@@ -1,0 +1,393 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/dm-sans';
+
+/* Headings: TeX Gyre Bonum Bold, the URW Bookman design of the logo (src/assets/fonts/README.md). */
+@font-face {
+  font-family: 'TeX Gyre Bonum';
+  src: url('./assets/fonts/texgyrebonum-bold.otf') format('opentype');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Dark mode is a class on <html> (Settings → Appearance: light, dark or system). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens (shadcn-style), from the junto logo: navy #1B2A3A, orange #E8743B, cream #F7F3EC.
+ * Components use the semantic names (bg-background, text-muted-foreground, bg-brand, …), never raw palettes.
+ */
+:root {
+  --radius: 0.625rem;
+  --background: #ffffff;
+  --foreground: #1b2a3a;
+  --card: #ffffff;
+  --card-foreground: #1b2a3a;
+  --popover: #ffffff;
+  --popover-foreground: #1b2a3a;
+  --primary: #1b2a3a;
+  --primary-foreground: #f7f3ec;
+  --secondary: #f1ece3;
+  --secondary-foreground: #1b2a3a;
+  --muted: #f4f0e9;
+  --muted-foreground: #66717d;
+  --accent: #efe9df;
+  --accent-foreground: #1b2a3a;
+  --border: #e7e1d6;
+  --input: #e2dbcf;
+  --ring: #e8743b;
+  --brand: #e8743b;
+  --brand-foreground: #ffffff;
+  --sidebar: #f7f3ec;
+  --sidebar-foreground: #1b2a3a;
+  --sidebar-accent: #ece5d9;
+  --sidebar-border: #e7e1d6;
+  --destructive: #dc2626;
+  --success: #15803d;
+  --warning: #b45309;
+  --info: #1d4ed8;
+  --ai: #6d28d9;
+}
+.dark {
+  --background: #111b26;
+  --foreground: #ede7dc;
+  --card: #111b26;
+  --card-foreground: #ede7dc;
+  --popover: #16222f;
+  --popover-foreground: #ede7dc;
+  --primary: #f7f3ec;
+  --primary-foreground: #1b2a3a;
+  --secondary: #1c2a39;
+  --secondary-foreground: #ede7dc;
+  --muted: #182533;
+  --muted-foreground: #94a2b1;
+  --accent: #1f2e3e;
+  --accent-foreground: #ede7dc;
+  --border: #233445;
+  --input: #2b3d50;
+  --ring: #ee8450;
+  --brand: #ee8450;
+  --brand-foreground: #111b26;
+  --sidebar: #0b131c;
+  --sidebar-foreground: #ede7dc;
+  --sidebar-accent: #172433;
+  --sidebar-border: #1c2a39;
+  --destructive: #f87171;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --info: #7cb3ff;
+  --ai: #c4b5fd;
+}
+
+@theme inline {
+  --font-sans: 'DM Sans Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-heading: 'TeX Gyre Bonum', 'URW Bookman', 'Bookman Old Style', Georgia, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-ai: var(--ai);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  @apply bg-sidebar text-foreground font-sans antialiased;
+}
+* {
+  @apply border-border;
+}
+:focus-visible {
+  @apply outline-2 outline-offset-2 outline-ring;
+}
+
+/* Code highlighting (highlight.js classes), from the same tokens so it follows the theme. */
+.hljs {
+  color: var(--foreground);
+}
+.hljs-comment,
+.hljs-quote {
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-built_in,
+.hljs-type {
+  color: var(--ai);
+}
+.hljs-string,
+.hljs-attr,
+.hljs-template-tag,
+.hljs-addition {
+  color: var(--success);
+}
+.hljs-number,
+.hljs-literal,
+.hljs-symbol,
+.hljs-bullet {
+  color: var(--warning);
+}
+.hljs-title,
+.hljs-section,
+.hljs-function .hljs-title {
+  color: var(--info);
+}
+.hljs-variable,
+.hljs-name,
+.hljs-tag,
+.hljs-meta {
+  color: var(--brand);
+}
+.hljs-deletion {
+  color: var(--destructive);
+}
+
+/* Chat Markdown */
+.markdown > * + * {
+  margin-top: 0.4rem;
+}
+.markdown p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.markdown ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+.markdown ol {
+  list-style: decimal;
+  padding-left: 1.25rem;
+}
+.markdown blockquote {
+  border-left: 3px solid var(--border);
+  padding-left: 0.75rem;
+  color: var(--muted-foreground);
+}
+.markdown code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85em;
+}
+.markdown :not(pre) > code {
+  background: var(--muted);
+  border-radius: 0.25rem;
+  padding: 0.1rem 0.3rem;
+}
+.markdown pre {
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  padding: 0.6rem 0.8rem;
+  overflow-x: auto;
+}
+.markdown pre code.hljs {
+  background: transparent;
+  padding: 0;
+}
+.markdown table {
+  border-collapse: collapse;
+}
+.markdown th,
+.markdown td {
+  border: 1px solid var(--border);
+  padding: 0.2rem 0.5rem;
+}
+.markdown h1,
+.markdown h2,
+.markdown h3 {
+  font-weight: 600;
+}
+
+/*
+ * A2UI cards in chat (ADR 0029). A2UI's styles use Material-style tonal palettes (--p-0 … --p-100 for
+ * primary, secondary, tertiary, neutral, neutral-variant, error) and pick light or dark with
+ * light-dark() from --color-scheme. Generated from the junto brand: navy, slate, orange, warm neutrals.
+ */
+.a2ui-card {
+  /* The basic catalog's own tokens, mapped to junto's, so cards follow light and dark themes. */
+  --a2ui-color-primary: var(--primary);
+  --a2ui-color-on-primary: var(--primary-foreground);
+  --a2ui-color-primary-hover: color-mix(in oklab, var(--primary) 88%, transparent);
+  --a2ui-color-secondary-hover: var(--accent);
+  --a2ui-color-on-secondary: var(--foreground);
+  --a2ui-button-background: var(--background);
+  --a2ui-color-surface: var(--background);
+  --a2ui-color-on-background: var(--foreground);
+  --a2ui-text-color-text: var(--foreground);
+  --a2ui-text-caption-color: var(--muted-foreground);
+  --a2ui-text-a-color: var(--info, var(--primary));
+  --a2ui-color-border: var(--border);
+  --a2ui-color-input: var(--background);
+  --a2ui-color-on-input: var(--foreground);
+  --a2ui-textfield-color-border-focus: var(--ring);
+  --a2ui-textfield-color-error: var(--destructive);
+  --a2ui-button-border-radius: var(--radius-md);
+  --a2ui-textfield-border-radius: var(--radius-md);
+  --a2ui-font-family-title: var(--font-heading);
+  --color-scheme: light;
+  --font-family: var(--font-sans);
+  --default-font-family: var(--font-sans);
+  --font-family-flex: var(--font-sans);
+  --font-family-mono: var(--font-mono);
+  --p-0: #000;
+  --p-5: color-mix(in oklab, #1b2a3a 12%, black);
+  --p-10: color-mix(in oklab, #1b2a3a 25%, black);
+  --p-15: color-mix(in oklab, #1b2a3a 38%, black);
+  --p-20: color-mix(in oklab, #1b2a3a 50%, black);
+  --p-25: color-mix(in oklab, #1b2a3a 62%, black);
+  --p-30: color-mix(in oklab, #1b2a3a 75%, black);
+  --p-35: color-mix(in oklab, #1b2a3a 88%, black);
+  --p-40: color-mix(in oklab, #1b2a3a 100%, black);
+  --p-50: color-mix(in oklab, #1b2a3a 83%, white);
+  --p-60: color-mix(in oklab, #1b2a3a 67%, white);
+  --p-70: color-mix(in oklab, #1b2a3a 50%, white);
+  --p-80: color-mix(in oklab, #1b2a3a 33%, white);
+  --p-90: color-mix(in oklab, #1b2a3a 17%, white);
+  --p-95: color-mix(in oklab, #1b2a3a 8%, white);
+  --p-98: color-mix(in oklab, #1b2a3a 3%, white);
+  --p-99: color-mix(in oklab, #1b2a3a 2%, white);
+  --p-100: #fff;
+  --s-0: #000;
+  --s-5: color-mix(in oklab, #4a5868 12%, black);
+  --s-10: color-mix(in oklab, #4a5868 25%, black);
+  --s-15: color-mix(in oklab, #4a5868 38%, black);
+  --s-20: color-mix(in oklab, #4a5868 50%, black);
+  --s-25: color-mix(in oklab, #4a5868 62%, black);
+  --s-30: color-mix(in oklab, #4a5868 75%, black);
+  --s-35: color-mix(in oklab, #4a5868 88%, black);
+  --s-40: color-mix(in oklab, #4a5868 100%, black);
+  --s-50: color-mix(in oklab, #4a5868 83%, white);
+  --s-60: color-mix(in oklab, #4a5868 67%, white);
+  --s-70: color-mix(in oklab, #4a5868 50%, white);
+  --s-80: color-mix(in oklab, #4a5868 33%, white);
+  --s-90: color-mix(in oklab, #4a5868 17%, white);
+  --s-95: color-mix(in oklab, #4a5868 8%, white);
+  --s-98: color-mix(in oklab, #4a5868 3%, white);
+  --s-99: color-mix(in oklab, #4a5868 2%, white);
+  --s-100: #fff;
+  --t-0: #000;
+  --t-5: color-mix(in oklab, #e8743b 12%, black);
+  --t-10: color-mix(in oklab, #e8743b 25%, black);
+  --t-15: color-mix(in oklab, #e8743b 38%, black);
+  --t-20: color-mix(in oklab, #e8743b 50%, black);
+  --t-25: color-mix(in oklab, #e8743b 62%, black);
+  --t-30: color-mix(in oklab, #e8743b 75%, black);
+  --t-35: color-mix(in oklab, #e8743b 88%, black);
+  --t-40: color-mix(in oklab, #e8743b 100%, black);
+  --t-50: color-mix(in oklab, #e8743b 83%, white);
+  --t-60: color-mix(in oklab, #e8743b 67%, white);
+  --t-70: color-mix(in oklab, #e8743b 50%, white);
+  --t-80: color-mix(in oklab, #e8743b 33%, white);
+  --t-90: color-mix(in oklab, #e8743b 17%, white);
+  --t-95: color-mix(in oklab, #e8743b 8%, white);
+  --t-98: color-mix(in oklab, #e8743b 3%, white);
+  --t-99: color-mix(in oklab, #e8743b 2%, white);
+  --t-100: #fff;
+  --n-0: #000;
+  --n-5: color-mix(in oklab, #77716a 12%, black);
+  --n-10: color-mix(in oklab, #77716a 25%, black);
+  --n-15: color-mix(in oklab, #77716a 38%, black);
+  --n-20: color-mix(in oklab, #77716a 50%, black);
+  --n-25: color-mix(in oklab, #77716a 62%, black);
+  --n-30: color-mix(in oklab, #77716a 75%, black);
+  --n-35: color-mix(in oklab, #77716a 88%, black);
+  --n-40: color-mix(in oklab, #77716a 100%, black);
+  --n-50: color-mix(in oklab, #77716a 83%, white);
+  --n-60: color-mix(in oklab, #77716a 67%, white);
+  --n-70: color-mix(in oklab, #77716a 50%, white);
+  --n-80: color-mix(in oklab, #77716a 33%, white);
+  --n-90: color-mix(in oklab, #77716a 17%, white);
+  --n-95: color-mix(in oklab, #77716a 8%, white);
+  --n-98: color-mix(in oklab, #77716a 3%, white);
+  --n-99: color-mix(in oklab, #77716a 2%, white);
+  --n-100: #fff;
+  --nv-0: #000;
+  --nv-5: color-mix(in oklab, #6f6a62 12%, black);
+  --nv-10: color-mix(in oklab, #6f6a62 25%, black);
+  --nv-15: color-mix(in oklab, #6f6a62 38%, black);
+  --nv-20: color-mix(in oklab, #6f6a62 50%, black);
+  --nv-25: color-mix(in oklab, #6f6a62 62%, black);
+  --nv-30: color-mix(in oklab, #6f6a62 75%, black);
+  --nv-35: color-mix(in oklab, #6f6a62 88%, black);
+  --nv-40: color-mix(in oklab, #6f6a62 100%, black);
+  --nv-50: color-mix(in oklab, #6f6a62 83%, white);
+  --nv-60: color-mix(in oklab, #6f6a62 67%, white);
+  --nv-70: color-mix(in oklab, #6f6a62 50%, white);
+  --nv-80: color-mix(in oklab, #6f6a62 33%, white);
+  --nv-90: color-mix(in oklab, #6f6a62 17%, white);
+  --nv-95: color-mix(in oklab, #6f6a62 8%, white);
+  --nv-98: color-mix(in oklab, #6f6a62 3%, white);
+  --nv-99: color-mix(in oklab, #6f6a62 2%, white);
+  --nv-100: #fff;
+  --e-0: #000;
+  --e-5: color-mix(in oklab, #dc2626 12%, black);
+  --e-10: color-mix(in oklab, #dc2626 25%, black);
+  --e-15: color-mix(in oklab, #dc2626 38%, black);
+  --e-20: color-mix(in oklab, #dc2626 50%, black);
+  --e-25: color-mix(in oklab, #dc2626 62%, black);
+  --e-30: color-mix(in oklab, #dc2626 75%, black);
+  --e-35: color-mix(in oklab, #dc2626 88%, black);
+  --e-40: color-mix(in oklab, #dc2626 100%, black);
+  --e-50: color-mix(in oklab, #dc2626 83%, white);
+  --e-60: color-mix(in oklab, #dc2626 67%, white);
+  --e-70: color-mix(in oklab, #dc2626 50%, white);
+  --e-80: color-mix(in oklab, #dc2626 33%, white);
+  --e-90: color-mix(in oklab, #dc2626 17%, white);
+  --e-95: color-mix(in oklab, #dc2626 8%, white);
+  --e-98: color-mix(in oklab, #dc2626 3%, white);
+  --e-99: color-mix(in oklab, #dc2626 2%, white);
+  --e-100: #fff;
+}
+.dark .a2ui-card {
+  --color-scheme: dark;
+}
+
+/* Buttons in cards: one size for every variant. A2UI's "borderless" is link-like (no padding); here it's
+   a quiet filled button, so a row of choices lines up and every option reads as a button. */
+.a2ui-card a2ui-basic-button .a2ui-button {
+  border: 1px solid var(--border);
+  line-height: 1.25rem;
+}
+.a2ui-card a2ui-basic-button .a2ui-button.a2ui-button-primary {
+  border: 1px solid transparent;
+}
+.a2ui-card a2ui-basic-button .a2ui-button.a2ui-button-borderless {
+  padding: var(--a2ui-spacing-m, 0.5rem) var(--a2ui-spacing-l, 1rem);
+  border: 1px solid transparent;
+  background: var(--muted);
+  color: var(--foreground);
+}
+.a2ui-card a2ui-basic-button .a2ui-button.a2ui-button-borderless:hover {
+  background: var(--accent);
+}

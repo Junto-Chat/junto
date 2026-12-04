@@ -1,0 +1,9 @@
+**/node_modules
+**/dist
+**/coverage
+.git
+.dev
+.github
+docs
+*.md
+!packages/**/*.md

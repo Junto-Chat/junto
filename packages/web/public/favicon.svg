@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The "o" of junto: a table (orange) with twelve seats. Seats turn cream on dark browser chrome. -->
+  <style>
+    .seat { fill: #1b2a3a; }
+    @media (prefers-color-scheme: dark) { .seat { fill: #f7f3ec; } }
+  </style>
+  <g class="seat">
+    <circle cx="57" cy="32" r="5"/><circle cx="53.65" cy="44.5" r="5"/><circle cx="44.5" cy="53.65" r="5"/>
+    <circle cx="32" cy="57" r="5"/><circle cx="19.5" cy="53.65" r="5"/><circle cx="10.35" cy="44.5" r="5"/>
+    <circle cx="7" cy="32" r="5"/><circle cx="10.35" cy="19.5" r="5"/><circle cx="19.5" cy="10.35" r="5"/>
+    <circle cx="32" cy="7" r="5"/><circle cx="44.5" cy="10.35" r="5"/><circle cx="53.65" cy="19.5" r="5"/>
+  </g>
+  <circle cx="32" cy="32" r="16.5" fill="#e8743b"/>
+</svg>

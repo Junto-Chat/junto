@@ -1,0 +1,58 @@
+# Root allowlist: only these top-level files and folders are ever committed. Everything else at the root
+# (scratch files, screenshots, local tools) stays on your machine. Adding a new top-level entry? List it here.
+/*
+!/.github/
+!/.junto/
+!/docker/
+!/docs/
+!/e2e/
+!/packages/
+!/.dockerignore
+!/.editorconfig
+!/.gitignore
+!/.nvmrc
+!/.prettierignore
+!/CLAUDE.md
+!/LICENSE
+!/README.md
+!/eslint.config.js
+!/install.sh
+!/package.json
+!/playwright.config.ts
+!/pnpm-lock.yaml
+!/pnpm-workspace.yaml
+!/tsconfig.base.json
+!/tsconfig.json
+!/vitest.config.ts
+
+# Inside those folders:
+node_modules/
+dist/
+coverage/
+.dev/
+*.log
+playwright-report/
+test-results/
+*.tsbuildinfo
+
+# Secrets and local config: never commit these.
+.env*
+*.env
+!.env.example
+!*.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials.json
+.claude/settings.local.json
+
+# Python, editors and OS clutter (the workspace runs other projects' tools too).
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+.idea/
+*.swp

@@ -1,0 +1,39 @@
+name: Release
+
+# On a v* tag: build the four junto binaries + checksums and attach them to a GitHub Release
+# (ADR 0016, 0017). The host one-liner downloads from …/releases/latest/download/.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  binaries:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install rcodesign (ad-hoc signing for macOS binaries, G27)
+        # Unsigned darwin binaries still ship (with a build warning) if this download fails.
+        continue-on-error: true
+        run: |
+          curl -fsSL https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz | tar xz
+          sudo mv apple-codesign-*/rcodesign /usr/local/bin/
+      - run: pnpm --filter @junto/helper build:bin
+      - name: Smoke-test the linux binary
+        run: |
+          ./packages/helper/dist/bin/junto-linux-x64 --version
+          echo '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | ./packages/helper/dist/bin/junto-linux-x64 hook pretooluse --alias x || test $? -eq 2
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            packages/helper/dist/bin/junto-*
+            packages/helper/dist/bin/checksums.txt
+            install.sh

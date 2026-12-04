@@ -1,0 +1,61 @@
+# Junto room server: two containers sharing only the junto-workspace volume (SPEC F1, §9.2).
+# Rules (enforced by docker/test/compose-rules.test.ts):
+#   - each service on its own network; no shared network or namespace
+#   - junto-data only on app; no bind mounts, no docker socket, no privileged, no devices
+#   - app: user 1000, cap_drop ALL, no-new-privileges, read-only root FS
+#   - workspace: Docker default caps minus NET_RAW; NEVER NET_ADMIN, SYS_ADMIN, SYS_PTRACE
+name: junto
+services:
+  app:
+    build: { context: .., dockerfile: docker/app/Dockerfile }
+    # Rebuild on every `up` (Portainer's "Pull and redeploy" included); the layer cache keeps it quick.
+    # `junto up` removes this and the line above (it builds versioned images itself).
+    pull_policy: build
+    image: junto/app:dev
+    container_name: junto-app
+    restart: unless-stopped
+    init: true
+    user: '1000:1000'
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    read_only: true
+    tmpfs: ['/tmp:size=256m,mode=1777']
+    mem_limit: 1g
+    pids_limit: 256
+    environment:
+      TS_HOSTNAME: ${JUNTO_HOSTNAME:-junto-dev}
+      JUNTO_WS_HOSTNAME: ${JUNTO_HOSTNAME:-junto-dev}-ws
+      # Room env (packages/shared/src/room-env.ts, ADR 0021); docker/test/room-env.test.ts keeps them in sync.
+      JUNTO_HOST_LOGIN: ${JUNTO_HOST_LOGIN:-}
+      JUNTO_GITHUB_CLIENT_ID: ${JUNTO_GITHUB_CLIENT_ID:-}
+      JUNTO_WATCH_POLL: ${JUNTO_WATCH_POLL:-}
+      # TS_AUTHKEY: headless servers only. Never commit one.
+    volumes:
+      - junto-data:/data
+      - junto-workspace:/workspace
+    networks: [app_net]
+  workspace:
+    build: { context: .., dockerfile: docker/workspace/Dockerfile }
+    pull_policy: build
+    image: junto/workspace:dev
+    container_name: junto-workspace
+    restart: unless-stopped
+    init: true
+    # runtime: runsc                    # optional gVisor (SPEC §9.2)
+    cap_drop: [NET_RAW]
+    mem_limit: ${JUNTO_WS_MEM:-6g}
+    cpus: ${JUNTO_WS_CPUS:-3}
+    pids_limit: 2048
+    environment:
+      TS_HOSTNAME: ${JUNTO_HOSTNAME:-junto-dev}-ws
+    volumes:
+      - junto-workspace:/workspace
+      - junto-devhome:/home/dev
+    networks: [ws_net]
+networks:
+  app_net: {}
+  ws_net: {}
+volumes:
+  junto-data: { name: junto-data }
+  junto-workspace: { name: junto-workspace }
+  junto-devhome: { name: junto-devhome }
