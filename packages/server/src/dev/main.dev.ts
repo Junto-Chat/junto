@@ -5,7 +5,10 @@ import { buildApp } from '../app';
 import { loadConfig } from '../config';
 import { fakeIdentitySource, readDevDefaultLogin, registerDevRoutes } from './fake-identity';
 
-if (process.env.NODE_ENV === 'production' || existsSync('/.dockerenv')) {
+// ADR 0006: never in production. The container check can be waived explicitly (ADR 0006 addendum),
+// only to run the e2e suite inside the dev workspace container, never in the app image.
+const inContainer = existsSync('/.dockerenv') && process.env.JUNTO_DEV_ALLOW_CONTAINER !== '1';
+if (process.env.NODE_ENV === 'production' || inContainer) {
   console.error('main.dev.ts refuses to run in production or inside a container.');
   process.exit(1);
 }

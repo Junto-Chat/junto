@@ -15,7 +15,10 @@ Identity is the `Tailscale-User-*` headers that `tailscale serve` adds (SPEC §3
    importing it from anywhere else in the server.
 2. tsup builds only `src/main.ts`. The server's `build` script and the app Dockerfile both fail if the string
    `JUNTO_DEV_FAKE_IDENTITY` appears in `dist/`.
-3. `main.dev.ts` refuses to start when `NODE_ENV=production` or `/.dockerenv` exists.
+3. `main.dev.ts` refuses to start when `NODE_ENV=production` or `/.dockerenv` exists. Addendum (2026-12-04): the
+   container check alone can be waived with `JUNTO_DEV_ALLOW_CONTAINER=1`, so the e2e suite can run in the dev
+   workspace container (`JUNTO_E2E_IN_CONTAINER=1 pnpm e2e` sets it). Production still always refuses, and the app
+   image never sets it.
 4. Dev identity: `JUNTO_DEV_FAKE_IDENTITY` (default `john@example.com`), overridable per browser with
    `GET /api/dev/as/:login` (sets a cookie).
 

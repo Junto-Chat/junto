@@ -120,7 +120,9 @@ test('Stop cancels a running AI, and a stopped helper shows offline', async ({ b
   await expect(john.getByText("John's Claude is offline. John, start your helper.")).toBeVisible();
 });
 
-test('/new: handoff summary, archived session, a fresh one in the drawer', async ({ browser }) => {
+test('/new: archived session and a fresh one in the drawer, no handoff summary', async ({
+  browser,
+}) => {
   const helper = startHelper();
   try {
     const john = await as(browser, 'john@example.com');
@@ -138,8 +140,8 @@ test('/new: handoff summary, archived session, a fresh one in the drawer', async
     await expect(john.getByText("John started a new session for John's Claude:")).toBeVisible({
       timeout: 20_000,
     });
-    await john.getByText('Handoff summary', { exact: true }).click();
-    await expect(john.locator('pre', { hasText: 'could not be resolved' })).toBeVisible();
+    // /new carries no handoff summary (only /compress does): the AI just sees the chat from here.
+    await expect(john.getByText('Handoff summary', { exact: true })).toHaveCount(0);
 
     await john.getByPlaceholder(/Message the table/).fill('/sessions');
     await john.getByPlaceholder(/Message the table/).press('Enter');

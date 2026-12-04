@@ -37,7 +37,7 @@ They share only the `/workspace` volume.
 - `pnpm test` / `pnpm lint` / `pnpm typecheck` / `pnpm build`
 - `pnpm format` / `pnpm format:check` — Prettier (CI runs the check)
 - `pnpm vitest run packages/<name>` — tests for one package
-- `pnpm e2e` — Playwright UI smoke tests (starts `pnpm dev` unless it's running; `PLAYWRIGHT_CHROMIUM=/usr/bin/chromium` to use a system browser)
+- `pnpm e2e` — Playwright UI smoke tests (starts `pnpm dev` unless it's running; `PLAYWRIGHT_CHROMIUM=/usr/bin/chromium` to use a system browser; `JUNTO_E2E_IN_CONTAINER=1` inside a container, ADR 0006)
 - Dev identities: copy `packages/server/.env.dev.example` to `.env.dev`; you're Sam by default, open `http://127.0.0.1:5173/api/dev/as/stef@example.com` in a second browser/private window to be Stef
 - `pnpm --filter @junto/helper exec tsx src/cli.ts <args>` — run the `junto` CLI from source (`join <url>`, `helper run`, `hook pretooluse --alias <a>`); `JUNTO_HOME` overrides `~/.junto`
 - `pnpm --filter @junto/helper build:bin` — single-file `junto` binaries (bun) + checksums in `packages/helper/dist/bin`; `… embed` regenerates `src/generated/assets.ts` (a test fails if stale)

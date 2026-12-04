@@ -28,6 +28,8 @@ export default defineConfig({
       JUNTO_DATA_DIR: '../../.dev/e2e-data',
       JUNTO_WORKSPACE_DIR: '../../.dev/e2e-workspace',
       JUNTO_WS_HOSTNAME: 'junto-fixture-ws',
+      // Dev workspace container only (ADR 0006 addendum): lets main.dev.ts start despite /.dockerenv.
+      ...(process.env.JUNTO_E2E_IN_CONTAINER === '1' ? { JUNTO_DEV_ALLOW_CONTAINER: '1' } : {}),
     },
   },
 });
