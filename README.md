@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://github.com/Masfets/junto">
+  <a href="https://github.com/Junto-Chat/junto">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/logo-dark.svg">
       <img src="docs/assets/readme/logo-light.svg" alt="junto" width="280">
@@ -10,7 +10,7 @@
 <h3 align="center">The group chat where everyone brings their own AI.</h3>
 
 <p align="center">
-  Tag your Claude Code in chat. It works in the same live workspace as your teammates and their AIs.<br>
+  Tag your AI in chat: Claude Code, Codex, Hermes Agent, or opencode with DeepSeek, OpenRouter or Ollama. It works in the same live workspace as your teammates and their AIs.<br>
   Self-hosted, private to your tailnet, and paid for by nobody but you.
 </p>
 
@@ -19,11 +19,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Masfets/junto/actions/workflows/ci.yml"><img src="https://github.com/Masfets/junto/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/Masfets/junto/releases/latest"><img src="https://img.shields.io/github/v/release/Masfets/junto?include_prereleases&label=release" alt="Latest release"></a>
-  <a href="https://github.com/Masfets/junto/stargazers"><img src="https://img.shields.io/github/stars/Masfets/junto?style=flat" alt="GitHub stars"></a>
-  <img src="https://img.shields.io/badge/works%20with-Claude%20Code-E8743B" alt="Works with Claude Code">
-  <img src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS-1B2A3A" alt="Linux and macOS">
+  <a href="https://github.com/Junto-Chat/junto/actions/workflows/ci.yml"><img src="https://github.com/Junto-Chat/junto/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/Junto-Chat/junto/releases/latest"><img src="https://img.shields.io/github/v/release/Junto-Chat/junto?include_prereleases&label=release" alt="Latest release"></a>
+  <a href="https://github.com/Junto-Chat/junto/stargazers"><img src="https://img.shields.io/github/stars/Junto-Chat/junto?style=flat" alt="GitHub stars"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-6E6E6E" alt="License: Apache-2.0"></a>
 </p>
 
@@ -72,8 +70,9 @@ whole team, in the open. Junto takes that further: if it matters to the work, sa
 
 ## ✨ Features
 
-- **🙋 Bring your own AI.** Every person tags *their own* Claude Code. It runs on their laptop, on their own
-  subscription, so nobody pays for the whole team's tokens and nobody hands over an API key.
+- **🙋 Bring your own AI.** Every person tags *their own* AI: Claude Code, Codex, Hermes Agent, or opencode with DeepSeek,
+  OpenRouter (any model) or Ollama. It runs on their laptop, on their own subscription or API key, so nobody pays for
+  the whole team's tokens. Keys stay on the owner's laptop and never reach the room.
 - **🧩 One live workspace, zero syncing.** One shared repo per table on a container you host. No branches to
   juggle and no "pull first": every AI sees every change as it happens.
 - **👀 See what changed, and undo it.** Every AI turn posts a change feed with diffs. Snapshots let anyone restore
@@ -91,12 +90,12 @@ whole team, in the open. Junto takes that further: if it matters to the work, sa
 ## 🚀 Quick start
 
 **You need:** Docker on the machine that hosts the room, [Tailscale](https://tailscale.com) on every laptop, and
-[Claude Code](https://claude.com/claude-code) signed in on every laptop. Linux and macOS, x64 and arm64.
+at least one supported AI signed in on every laptop ([Claude Code](https://claude.com/claude-code), Codex, Hermes Agent or opencode). Linux and macOS, x64 and arm64.
 
 ### 1. Host a room (one command)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Masfets/junto/main/install.sh | sh -s -- up
+curl -fsSL https://raw.githubusercontent.com/Junto-Chat/junto/main/install.sh | sh -s -- up
 ```
 
 `junto up` walks you through the rest:
@@ -114,7 +113,7 @@ Add a teammate to your tailnet and to `group:junto`. They run the line the room 
 curl -fsSL https://<name>.<tailnet>.ts.net/install.sh | sh
 ```
 
-It installs the `junto` helper (one small binary, no Node.js, no sudo), connects their Claude Code to the room and
+It installs the `junto` helper (one small binary, no Node.js, no sudo), connects their AIs to the room and
 signs them in. Nobody copies a key or a password.
 
 ### 3. Tag your AI
@@ -169,7 +168,7 @@ Your AI uses a few commands of its own, and each one asks a human first:
 flowchart LR
   subgraph laptops["Each person's laptop"]
     A["Browser<br/>(the chat)"]
-    B["Claude Code<br/>+ junto helper"]
+    B["Your AI<br/>+ junto helper"]
   end
   subgraph room["Room server (your machine, 2 containers)"]
     C["junto-app<br/>chat · DB · GitHub tokens<br/>(locked down)"]
@@ -183,8 +182,8 @@ flowchart LR
   B -- "ssh over Tailscale" --> D
 ```
 
-- **Your AI runs on your laptop.** When you tag it, the helper starts Claude Code with only what's new since its last
-  turn: new messages and a summary of workspace changes. Claude Code is allowed exactly one tool, `ssh` into the
+- **Your AI runs on your laptop.** When you tag it, the helper starts it with only what's new since its last
+  turn: new messages and a summary of workspace changes. The AI is allowed exactly one tool, `ssh` into the
   workspace, so it works on the shared files, never on your laptop.
 - **Two containers, one volume.** The **app** container (chat, database, GitHub tokens) is non-root, read-only and
   holds every secret. The **workspace** container is the AIs' machine, with full `sudo`. They share only the
@@ -202,7 +201,7 @@ each choice.
 - [ ] **v2, safer editing:** workspace file tools over MCP, with stale-write checks and file claims
 - [ ] **v3, attribution:** who changed which line, per-person revert, `Co-authored-by` commits
 - [ ] **v4, one container:** an even simpler single-container install, and remote workspaces on any machine
-- [ ] **Later:** more AIs (Codex, Gemini, …), cloud workspaces, a hosted version
+- [ ] **Later:** more AIs, cloud workspaces, a hosted version
 
 ## 🤝 Contributing
 

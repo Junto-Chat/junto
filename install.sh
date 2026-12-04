@@ -2,7 +2,7 @@
 # Junto installer (SPEC F10.0). To read it before running:
 #   curl -fsSL <url> -o install.sh && less install.sh && sh install.sh
 #
-# Host (before any server exists):  curl -fsSL https://raw.githubusercontent.com/Masfets/junto/main/install.sh | sh -s -- up
+# Host (before any server exists):  curl -fsSL https://raw.githubusercontent.com/Junto-Chat/junto/main/install.sh | sh -s -- up
 # Member (served by a room server):  curl -fsSL https://<host>.<tailnet>.ts.net/install.sh | sh
 #
 # The whole script is a function called on the LAST line, so a half-downloaded script runs nothing.
@@ -34,7 +34,7 @@ add_to_path() {
 main() {
   set -eu
   SERVER="__JUNTO_SERVER__"
-  RELEASES="https://github.com/Masfets/junto/releases/latest/download"
+  RELEASES="https://github.com/Junto-Chat/junto/releases/latest/download"
   MODE=join
   RUN=1
   for a in "$@"; do

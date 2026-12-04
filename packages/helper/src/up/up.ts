@@ -29,7 +29,7 @@ import { hostCompose } from './compose';
 import { POLICY_INSTRUCTIONS, tailnetPolicy } from './policy';
 import { helperServiceStatus } from './service-control';
 
-const REPO = 'https://github.com/Masfets/junto';
+const REPO = 'https://github.com/Junto-Chat/junto';
 const icon = { pass: '✓', warn: '!', fail: '✗' } as const;
 const show = (c: Check) => {
   say(`${icon[c.status]} ${c.name}: ${c.detail}`);

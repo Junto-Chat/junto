@@ -49,7 +49,7 @@ Then, for everyone:
 
 ## Hosting with `junto up`
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Masfets/junto/main/install.sh | sh -s -- up
+curl -fsSL https://raw.githubusercontent.com/Junto-Chat/junto/main/install.sh | sh -s -- up
 # while the repo is private, from a checkout instead:
 junto up --source /path/to/junto
 ```
@@ -69,7 +69,7 @@ It never uses sudo: the binary goes to `~/.local/bin/junto`, and it adds that fo
 
 ## Hosting with Portainer (always-on machine)
 SPEC §2 allows a spare or always-on machine. Portainer replaces `junto up` there.
-1. **Stacks → Add stack → Repository**: `https://github.com/Masfets/junto`, a fine-grained read-only PAT while the repo
+1. **Stacks → Add stack → Repository**: `https://github.com/Junto-Chat/junto`, a fine-grained read-only PAT while the repo
    is private, reference `refs/heads/main`, compose path `docker/compose.yaml`.
    - The environment must be a **standalone Docker** environment, not Swarm (Swarm ignores `build:`,
      `container_name` and the limits).
