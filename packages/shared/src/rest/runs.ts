@@ -66,6 +66,8 @@ export const RunContext = z.object({
     authorName: z.string().optional(),
     /** ADR 0033: a build turn after a conversation concluded; the body is the conclusion. */
     build: z.boolean().optional(),
+    /** ADR 0059: the app reports that this AI's push or deploy request was declined or failed. */
+    approvalResult: z.boolean().optional(),
   }),
   messages: z.array(
     z.object({

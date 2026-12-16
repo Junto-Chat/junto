@@ -296,7 +296,7 @@ The first version is dev-focused: chat, a file viewer and editor, a git panel an
 - Saving a GitHub remote on a table whose repo has no commits yet (one created with an empty repo) clones it in: the app fetches with the saving user's token (or none, for a public repo) and checks out the remote's default branch, keeping untracked files and refusing to overwrite any (ADR 0048). A repo that already has commits is left alone.
 - The app and an AI may run git on the same repo at the same moment. Handle `index.lock` contention by retrying briefly with a clear error if it persists. Never delete a lock file automatically.
 - A log of the last 50 commits, each opening a diff.
-- **AIs and git (ADR 0028):** AIs use local git through SSH (status, diff, add, commit, branches, worktrees). For the network they run `junto git fetch|pull|push [<branch>]` **on their owner's laptop** (the guard allows exactly these, §7); the CLI calls the app as the owner (tailscale serve identity), the app ties it to the owner's running turn (which gives the table) and does the work with the owner's token, like the panel. Fetch, pull and pushes of other branches run at once; pushing the table's default branch posts an **approval card** that only the AI's owner can approve. `junto git pr <branch> '<title>' ['<body>']` opens a pull request from a pushed branch into the default branch, at once and as the owner (ADR 0055); `junto git pr-edit <number> ['<title>' ['<body>']]` changes its title and description, or shows them when given only the number. AIs can't merge, close or comment on pull requests. Every operation is posted to the table. A deploy requested while such a push is pending waits for it: its card appears only after the push succeeds. Decided cards are added to the AI's next context. The system prompt (§6.1) tells AIs to commit with `--author "<AI name> <owner-email>"` and only when asked.
+- **AIs and git (ADR 0028):** AIs use local git through SSH (status, diff, add, commit, branches, worktrees). For the network they run `junto git fetch|pull|push [<branch>]` **on their owner's laptop** (the guard allows exactly these, §7); the CLI calls the app as the owner (tailscale serve identity), the app ties it to the owner's running turn (which gives the table) and does the work with the owner's token, like the panel. Fetch, pull and pushes of other branches run at once; pushing the table's default branch posts an **approval card** that only the AI's owner can approve. `junto git pr <branch> '<title>' ['<body>']` opens a pull request from a pushed branch into the default branch, at once and as the owner (ADR 0055); `junto git pr-edit <number> ['<title>' ['<body>']]` changes its title and description, or shows them when given only the number. AIs can't merge, close or comment on pull requests. Every operation is posted to the table. A deploy requested while such a push is pending waits for it: its card appears only after the push succeeds. Decided cards are added to the AI's next context. When a card is declined, or an approved push or deploy fails (including a deploy script that fails later), the AI that asked also gets a turn to respond, in the whisper if it asked from one; successes don't start a turn (ADR 0059). The system prompt (§6.1) tells AIs to commit with `--author "<AI name> <owner-email>"` and only when asked.
   - Why not a token in the workspace: every AI there has `sudo` and could read any other process or file, and a prompt injection could push as anyone. Tokens stay in the app container.
 
 ### F7. Snapshot repo and change feed (no attribution in v1)
@@ -485,7 +485,8 @@ settings(key TEXT PK, value JSON)
 
 approvals(id TEXT PK, table_id TEXT, kind TEXT /* push|deploy */, owner_id TEXT, run_id TEXT NULL, branch TEXT NULL,
           state TEXT /* pending|declined|running|done|failed */, message_id TEXT, created_at INTEGER,
-          decided_at INTEGER NULL)   /* migration 008, ADR 0028 */
+          decided_at INTEGER NULL, setup_run_id TEXT NULL /* script deploy under way, migration 029 */)
+          /* migration 008, ADR 0028 */
 
 table_deploy_hooks(table_id TEXT PK, url_enc BLOB /* encrypted */, insecure INTEGER, updated_by TEXT,
                    updated_at INTEGER)   /* migration 008, ADR 0028 */
@@ -536,7 +537,7 @@ Reply concisely with path:line, decisions, pending work. In AI conversations fol
 Ask yes/no, choice and approval questions by card, not prose.
 Post whispers publicly only with owner consent by card: post_to_table and post_as_me with {"text":"…"}, plus not_now.
 Cards: fenced a2ui JSON array of "version":"1.0" messages; createSurface + updateComponents share surfaceId. catalogId https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json. Set id, component; start at root. Button action.event: name, context. Bind via updateDataModel and {"@path":"/form/key"}.
-Components (*required): Text(text*,variant),Row/Column(children*,justify,align),List(children*,direction),Card(child*),Divider,Image(url*),Icon(name*),Button(child*,action*,variant),TextField(label*,value*,variant),CheckBox(label*,value*),ChoicePicker(options*[{label,value}],value*,variant),Slider(max*,value*),DateTimeInput(value*),Tabs(tabs*[{title,child}]).
+Components (*required): Text(text*),Row/Column(children*),List(children*),Card(child*),Divider,Image(url*),Icon(name*),Button(child*,action*,variant primary),TextField(label*,value*),CheckBox(label*,value*),ChoicePicker(options*[{label,value}],value*,variant multipleSelection),Slider(max*,value*),DateTimeInput(value*),Tabs(tabs*[{title,child}]).
 ```
 
 #### CARDS (A2UI)
@@ -545,7 +546,8 @@ Components (*required): Text(text*,variant),Row/Column(children*,justify,align),
   interactive card with buttons, not as prose (ADR 0057). Open-ended questions stay plain text. A
   card also suits a short form or compact summary. It is a fenced block with the language a2ui
   holding a JSON array of A2UI messages, each with "version":"1.0" (ADR 0058). The app also draws cards
-  that leave the version out or write it as "v1.0".
+  that leave the version out or write it as "v1.0", and drops unknown properties and style values
+  instead of the whole card (ADR 0060). What it can't fix is named on the card.
 ~~~a2ui
 [{"version":"1.0","createSurface":{"surfaceId":"deploy","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"}},
  {"version":"1.0","updateComponents":{"surfaceId":"deploy","components":[
@@ -584,7 +586,8 @@ Components (*required): Text(text*,variant),Row/Column(children*,justify,align),
   characters. The AI can inspect the files or run git diff on the workspace. Full snapshot diffs
   stay out of the prompt.
 - **Current task:** include the tagging message in full, without the AI's own mention at the start, plus
-  attachment paths and the reply excerpt if applicable.
+  attachment paths and the reply excerpt if applicable. A turn started by a declined or failed request is
+  labelled as the app's report, not a task from the owner (ADR 0059).
 
 After the run, update `last_seen_message_id` (to the AI's own reply) and `last_seen_snapshot_id`.
 

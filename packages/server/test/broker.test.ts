@@ -264,5 +264,28 @@ describe('deploy by script (ADR 0040)', () => {
     expect(approvals(table.id)[0]).toMatchObject({ state: 'done' });
     expect(approvals(table.id)[0]?.result).toContain('Deploy script started on main @');
     expect(readdirSync(requests())).toHaveLength(1);
+
+    // ADR 0059: the runner reports a failure later, and the AI that asked gets a turn.
+    app.services.hub.hasHelper = () => true;
+    const id = readdirSync(requests())[0]!.replace('.json', '');
+    const dir = join(requests(), '..', 'runs', id);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, 'status.json'),
+      JSON.stringify({
+        id,
+        table: table.slug,
+        reason: 'deploy',
+        state: 'failed',
+        exitCode: 2,
+        startedAt: 1,
+        endedAt: 2,
+      }),
+    );
+    await app.services.setup.processRun(id, false);
+    const notes = app.services.messages
+      .page(table.id, undefined, 100)
+      .messages.filter((m) => m.meta?.approvalResult);
+    expect(notes.map((m) => m.body)).toEqual([expect.stringContaining('failed (exit 2)')]);
   });
 });

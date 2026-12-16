@@ -9,9 +9,9 @@ import {
   CardDecisionsContext,
   matchPress,
   ReplacedCardsContext,
-  withCardVersion,
   type CardDecision,
 } from '../../lib/a2ui-blocks';
+import { describeCardError, repairCard } from '../../lib/a2ui-repair';
 import { formatTime } from '../../lib/format';
 import { useApp } from '../../stores/app';
 
@@ -65,7 +65,7 @@ export default function A2uiCard({
   const [state] = useState(() => {
     const errors: string[] = [];
     const processor = new MessageProcessor([basicCatalog], (a: ActionPayload) => bridge.press(a), {
-      errorHandler: (e: unknown) => errors.push(describe(e)),
+      errorHandler: (e: unknown) => errors.push(describeCardError(e)),
     });
     let messages: unknown[] = [];
     try {
@@ -74,11 +74,15 @@ export default function A2uiCard({
     } catch {
       errors.push('not valid JSON');
     }
-    for (const m of messages) {
-      for (const e of processor.processMessagesWithErrors([withCardVersion(m)]))
-        errors.push(describe(e));
+    for (const m of repairCard(messages)) {
+      for (const e of processor.processMessagesWithErrors([m])) errors.push(describeCardError(e));
     }
-    return { processor, errors };
+    // The tree starts at "root": without it the surface exists but draws nothing.
+    for (const s of processor.model.surfacesMap.values())
+      if (!s.componentsModel.get('root') && errors.length === 0)
+        errors.push('no component has the id "root"');
+    // The renderer both returns an error and hands it to the handler.
+    return { processor, errors: [...new Set(errors)] };
   });
   useEffect(() => {
     if (!stylesInjected) {
@@ -217,9 +221,4 @@ function DecidableSurface({
       )}
     </div>
   );
-}
-
-function describe(e: unknown): string {
-  if (e && typeof e === 'object' && 'message' in e) return String(e.message);
-  return String(e);
 }

@@ -279,6 +279,9 @@ export async function runContext(
       body: withAttachments(trigger),
       ...(trigger.privateTo ? { private: true } : {}),
       ...(trigger.kind === 'system' && trigger.meta?.build ? { build: true } : {}),
+      ...(trigger.kind === 'system' && trigger.meta?.approvalResult
+        ? { approvalResult: true }
+        : {}),
       ...(trigger.kind === 'chat' && trigger.authorUserId && trigger.authorUserId !== run.owner_id
         ? { authorName: authorName(trigger) }
         : {}),

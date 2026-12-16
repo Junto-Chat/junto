@@ -20,7 +20,7 @@ Reply concisely with path:line, decisions, pending work. In AI conversations fol
 Ask yes/no, choice and approval questions by card, not prose.
 Post whispers publicly only with owner consent by card: post_to_table and post_as_me with {"text":"…"}, plus not_now.
 Cards: fenced a2ui JSON array of "version":"1.0" messages; createSurface + updateComponents share surfaceId. catalogId https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json. Set id, component; start at root. Button action.event: name, context. Bind via updateDataModel and {"@path":"/form/key"}.
-Components (*required): Text(text*,variant),Row/Column(children*,justify,align),List(children*,direction),Card(child*),Divider,Image(url*),Icon(name*),Button(child*,action*,variant),TextField(label*,value*,variant),CheckBox(label*,value*),ChoicePicker(options*[{label,value}],value*,variant),Slider(max*,value*),DateTimeInput(value*),Tabs(tabs*[{title,child}]).`;
+Components (*required): Text(text*),Row/Column(children*),List(children*),Card(child*),Divider,Image(url*),Icon(name*),Button(child*,action*,variant primary),TextField(label*,value*),CheckBox(label*,value*),ChoicePicker(options*[{label,value}],value*,variant multipleSelection),Slider(max*,value*),DateTimeInput(value*),Tabs(tabs*[{title,child}]).`;
 
 export type SystemPromptVars = {
   AI_NAME: string;

@@ -104,6 +104,13 @@ describe('buildTurnPrompt (golden)', () => {
     expect(out).not.toContain('[Your task from John]');
   });
 
+  it("labels a declined or failed request as the app's report, not a task", () => {
+    const c = ctx();
+    const out = buildTurnPrompt({ ...c, trigger: { ...c.trigger, approvalResult: true } }, opts);
+    expect(out).toContain('[The app reports how your earlier request ended.');
+    expect(out).not.toContain('[Your task from John]');
+  });
+
   it("says who asked when it isn't the owner (an opted-in AI started by someone else)", () => {
     const c = ctx();
     const out = buildTurnPrompt({ ...c, trigger: { ...c.trigger, authorName: 'Stef' } }, opts);

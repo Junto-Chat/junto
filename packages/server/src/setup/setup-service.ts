@@ -241,6 +241,8 @@ export function createSetupService(svc: Services): SetupService {
       ended_at: row.ended_at,
       message_id: messageId,
     });
+    if (status.state === 'succeeded' || status.state === 'failed')
+      svc.broker.onScriptDeployEnded(id, status.state === 'succeeded', row.exit_code);
   }
 
   const schedule = (id: string, initial: boolean) => {

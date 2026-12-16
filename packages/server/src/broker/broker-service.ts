@@ -36,6 +36,8 @@ export interface Broker {
   humanDeploy(userId: string, tableId: string): Promise<string>;
   /** The owner approves or declines a card. */
   decide(userId: string, approvalId: string, approve: boolean): Promise<void>;
+  /** ADR 0059: a script deploy ended; if an AI asked for it and it failed, that AI gets a turn. */
+  onScriptDeployEnded(setupRunId: string, ok: boolean, exitCode: number | null): void;
   /** `withUrl` only for the host (ADR 0028: the URL is a secret from everyone else). */
   deployStatus(tableId: string, withUrl: boolean): Promise<DeployStatus>;
   setDeployHook(tableId: string, url: string, insecure: boolean, userId: string): Promise<void>;
@@ -179,8 +181,20 @@ export function createBroker(svc: Services): Broker {
     };
   }
 
+  /** ADR 0059: tell the AI that asked, with a turn. Called after the card shows the outcome. */
+  function reportToAi(a: ApprovalRow, outcome: string): void {
+    if (!a.run_id) return;
+    const what = a.kind === 'push' ? `push ${a.branch}` : 'deploy';
+    svc.ai.onApprovalResult(
+      a.run_id,
+      `${aiName(a.owner_id, a.run_id)}'s request to ${what} ${outcome}`,
+    );
+  }
+
   /** A push ended: show the deploy cards that were waiting for it, or drop them. */
-  function afterPush(tableId: string, ok: boolean): void {
+  function afterPush(push: ApprovalRow, ok: boolean): void {
+    const tableId = push.table_id;
+    const agentOf = (a: ApprovalRow) => (a.run_id ? svc.runs.get(a.run_id)?.agent_id : undefined);
     for (const q of svc.brokerDb.queuedFor(tableId)) {
       if (ok) {
         if (!svc.brokerDb.transition(q.id, 'queued', 'pending')) continue;
@@ -192,6 +206,9 @@ export function createBroker(svc: Services): Broker {
           tableId,
           `Dropped ${aiName(q.owner_id, q.run_id)}'s deploy request: the push didn't go through.`,
         );
+        // The push's own report covers the AI that asked for both.
+        if (agentOf(q) !== agentOf(push))
+          reportToAi(q, "was dropped: the push it was waiting for didn't go through.");
       }
     }
   }
@@ -205,7 +222,11 @@ export function createBroker(svc: Services): Broker {
    * ADR 0040: run the table's deploy script in the workspace, on the latest commit of its default
    * branch (never the live folder, so half-done edits don't ship). The result follows in the chat.
    */
-  async function runDeployScript(tableId: string, userId: string): Promise<string> {
+  async function runDeployScript(
+    tableId: string,
+    userId: string,
+    approvalId?: string,
+  ): Promise<string> {
     const table = svc.tables.get(tableId)!;
     const branch = defaultBranch(tableId);
     const script = table.deploy_script ?? '.junto/deploy.sh';
@@ -220,12 +241,19 @@ export function createBroker(svc: Services): Broker {
       );
     }
     const detail = `${branch} @ ${sha.slice(0, 7)}`;
-    await svc.setup.request(table, 'deploy', userId, { commit: sha, branch, script, detail });
+    const started = await svc.setup.request(table, 'deploy', userId, {
+      commit: sha,
+      branch,
+      script,
+      detail,
+    });
+    if (approvalId) svc.brokerDb.linkSetupRun(approvalId, started.id);
     return `Deploy script started on ${detail}: the result follows in the chat.`;
   }
 
-  async function runDeploy(tableId: string, userId: string): Promise<string> {
-    if (svc.tables.get(tableId)?.deploy_mode === 'script') return runDeployScript(tableId, userId);
+  async function runDeploy(tableId: string, userId: string, approvalId?: string): Promise<string> {
+    if (svc.tables.get(tableId)?.deploy_mode === 'script')
+      return runDeployScript(tableId, userId, approvalId);
     const hook = svc.brokerDb.deployHook(tableId);
     if (!hook) throw badRequest(NOT_SET_UP);
     const url = decrypt(await key(), hook.url_enc);
@@ -364,7 +392,8 @@ export function createBroker(svc: Services): Broker {
       }
       if (!approve) {
         updateCard(a, 'declined');
-        if (a.kind === 'push') afterPush(a.table_id, false);
+        if (a.kind === 'push') afterPush(a, false);
+        reportToAi(a, `was declined by ${userName(a.owner_id)}.`);
         return;
       }
       updateCard(a, 'running');
@@ -376,17 +405,28 @@ export function createBroker(svc: Services): Broker {
           result = await withReconnect(userId, () => panel.pushBranch(url, creds, a.branch!));
           changed(a.table_id);
         } else {
-          result = await runDeploy(a.table_id, userId);
+          result = await runDeploy(a.table_id, userId, a.id);
         }
         svc.brokerDb.transition(a.id, 'running', 'done');
         updateCard(a, 'done', result);
-        if (a.kind === 'push') afterPush(a.table_id, true);
+        if (a.kind === 'push') afterPush(a, true);
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         svc.brokerDb.transition(a.id, 'running', 'failed');
         updateCard(a, 'failed', msg);
-        if (a.kind === 'push') afterPush(a.table_id, false);
+        if (a.kind === 'push') afterPush(a, false);
+        reportToAi(a, `was approved but failed: ${msg.slice(0, 500)}`);
       }
+    },
+
+    onScriptDeployEnded(setupRunId: string, ok: boolean, exitCode: number | null): void {
+      const a = svc.brokerDb.takeSetupRun(setupRunId);
+      if (!a || ok) return;
+      // The script's output is untrusted workspace text: point at the log instead of quoting it.
+      reportToAi(
+        a,
+        `was approved, but the deploy script failed${exitCode === null ? '' : ` (exit ${exitCode})`}. Log: /workspace/.junto-runtime/setup/runs/${setupRunId}/output.log`,
+      );
     },
 
     async deployStatus(tableId: string, withUrl: boolean): Promise<DeployStatus> {

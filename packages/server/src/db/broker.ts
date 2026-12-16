@@ -13,6 +13,8 @@ export type ApprovalRow = {
   message_id: string | null;
   created_at: number;
   decided_at: number | null;
+  /** ADR 0059: the script deploy it started, until that ends. */
+  setup_run_id: string | null;
 };
 
 export type DeployHookRow = {
@@ -33,6 +35,10 @@ export function createBrokerDb(db: Db, now: () => number = Date.now) {
   // Only moves forward from the expected state, so two clicks can't both run the push.
   const transition = db.prepare(
     'UPDATE approvals SET state = @to, decided_at = COALESCE(decided_at, @now) WHERE id = @id AND state = @from',
+  );
+  const linkSetupRun = db.prepare('UPDATE approvals SET setup_run_id = ? WHERE id = ?');
+  const takeSetupRun = db.prepare<[string], ApprovalRow>(
+    'UPDATE approvals SET setup_run_id = NULL WHERE setup_run_id = ? RETURNING *',
   );
   const hook = db.prepare<[string], DeployHookRow>(
     'SELECT * FROM table_deploy_hooks WHERE table_id = ?',
@@ -58,7 +64,10 @@ export function createBrokerDb(db: Db, now: () => number = Date.now) {
   return {
     approval: (id: string) => byId.get(id),
     createApproval(
-      a: Omit<ApprovalRow, 'id' | 'state' | 'message_id' | 'created_at' | 'decided_at'>,
+      a: Omit<
+        ApprovalRow,
+        'id' | 'state' | 'message_id' | 'created_at' | 'decided_at' | 'setup_run_id'
+      >,
       state: 'pending' | 'queued' = 'pending',
     ) {
       const row: ApprovalRow = {
@@ -68,11 +77,15 @@ export function createBrokerDb(db: Db, now: () => number = Date.now) {
         message_id: null,
         created_at: now(),
         decided_at: null,
+        setup_run_id: null,
       };
       insert.run(row);
       return row;
     },
     setApprovalMessage: (id: string, messageId: string) => void setMessage.run(messageId, id),
+    linkSetupRun: (id: string, setupRunId: string) => void linkSetupRun.run(setupRunId, id),
+    /** The approval behind a script deploy that ended. Unlinks it, so it's reported once. */
+    takeSetupRun: (setupRunId: string) => takeSetupRun.get(setupRunId),
     /** Compare-and-set; false if the approval wasn't in `from` (already decided, or a double click). */
     transition: (id: string, from: ApprovalState, to: ApprovalState) =>
       transition.run({ id, from, to, now: now() }).changes === 1,

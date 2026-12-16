@@ -172,3 +172,84 @@ describe('the AI hears how its requests ended', () => {
     expect(ctx.messages.map((m) => m.body).join('\n')).toContain('approved. Pushed main.');
   });
 });
+
+describe('a declined or failed request gives the AI a turn (ADR 0059)', () => {
+  type Run = { id: string; trigger_message_id: string; private_to: string | null };
+  const queued = (agentId: string) =>
+    app.services.db
+      .prepare<[string], Run>("SELECT * FROM ai_runs WHERE agent_id = ? AND status = 'queued'")
+      .all(agentId);
+  const note = (r: Run) => app.services.messages.get(r.trigger_message_id)!;
+  const online = () => (app.services.hub.hasHelper = () => true);
+  const ask = async (tableId: string) => {
+    await json(john('POST', '/api/ai/git', { op: 'push', branch: 'main' }));
+    return cards(tableId).at(-1)!.id;
+  };
+  const decide = (id: string, approve: boolean) =>
+    json(john('POST', `/api/approvals/${id}`, { approve }));
+
+  it('declined: one turn, labelled as the result of its request', async () => {
+    const { table, johnId, session } = await setup();
+    online();
+    await decide(await ask(table.id), false);
+    const [run, ...rest] = queued(johnId);
+    expect(rest).toEqual([]);
+    expect(note(run!).body).toContain('request to push main was declined by');
+    app.services.runs.finish(app.services.runs.runningFor(johnId)!.id, 'completed', null, null);
+    app.services.runs.start(run!.id, session.id, note(run!).id);
+    const ctx = await runContext(app.services, app.services.runs.get(run!.id)!, johnId);
+    expect(ctx.trigger.approvalResult).toBe(true);
+  });
+
+  it('failed, with a deploy waiting on it: one turn with the reason', async () => {
+    const { table, johnId } = await setup();
+    online();
+    push.result = new Error('Remote main has new commits');
+    const id = await ask(table.id);
+    await json(john('POST', '/api/ai/deploy'));
+    await decide(id, true);
+    expect(queued(johnId).map((r) => note(r).body)).toEqual([
+      expect.stringContaining('approved but failed: Remote main has new commits'),
+    ]);
+  });
+
+  it('nothing for a success, an offline helper, or a turn already waiting', async () => {
+    const { table, johnId } = await setup();
+    await decide(await ask(table.id), false); // offline
+    expect(queued(johnId)).toEqual([]);
+    online();
+    await decide(await ask(table.id), true);
+    expect(queued(johnId)).toEqual([]);
+    await decide(await ask(table.id), false);
+    await decide(await ask(table.id), false);
+    expect(queued(johnId)).toHaveLength(1);
+  });
+
+  it('asked from a whisper: the note and the turn stay in it', async () => {
+    const { table, johnId } = await setup();
+    online();
+    app.services.db.prepare('UPDATE ai_runs SET private_to = ?').run(johnId);
+    await decide(await ask(table.id), false);
+    const [run] = queued(johnId);
+    expect(run!.private_to).toBe(johnId);
+    expect(note(run!).privateTo).toBe(johnId);
+  });
+
+  it('a deploy script that fails later is reported once; one that works is not', async () => {
+    const { table, johnId } = await setup();
+    online();
+    await json(john('POST', '/api/ai/deploy'));
+    const id = cards(table.id)[0]!.id;
+    await decide(id, true);
+    app.services.brokerDb.linkSetupRun(id, 'ok-run');
+    app.services.broker.onScriptDeployEnded('ok-run', true, 0);
+    expect(queued(johnId)).toEqual([]);
+    app.services.brokerDb.linkSetupRun(id, 'bad-run');
+    app.services.broker.onScriptDeployEnded('bad-run', false, 3);
+    const [run] = queued(johnId);
+    expect(note(run!).body).toContain('deploy script failed (exit 3)');
+    app.services.runs.finish(run!.id, 'completed', null, null);
+    app.services.broker.onScriptDeployEnded('bad-run', false, 3);
+    expect(queued(johnId)).toEqual([]);
+  });
+});

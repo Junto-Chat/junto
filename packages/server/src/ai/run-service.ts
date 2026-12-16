@@ -75,6 +75,8 @@ export interface RunService {
   startFresh(tableId: string, ownerId: string, privateTo?: string | null): void;
   /** After a chat message is stored: AI mentions create runs or "only X can run X's AI" notes. */
   onChatMessage(message: Message, author: UserRow, opts?: { noAi?: boolean }): void;
+  /** ADR 0059: an AI's push or deploy request was declined or failed, so it gets a turn. */
+  onApprovalResult(askingRunId: string, note: string): void;
   /** Check the sender's existing sessions when a human message is sent. */
   checkAutoCompress(tableId: string, ownerId: string): void;
   /** ADR 0039: the author is still typing, so a pending untagged reply waits. */
@@ -450,6 +452,32 @@ export function createRunService(svc: Services): RunService {
     if (svc.hub.hasHelper(ownerId) && maybeQueueAutoCompress(tableId, ownerId)) dispatch(ownerId);
   }
 
+  function onApprovalResult(askingRunId: string, note: string): void {
+    const asked = svc.runs.get(askingRunId);
+    const table = asked && svc.tables.get(asked.table_id);
+    // Offline or archived: the decided card is in its next context anyway.
+    if (!asked || !table || table.archived || !svc.hub.hasHelper(asked.owner_id)) return;
+    // A turn still waiting to start will read the result.
+    if (svc.runs.queuedTurnAt(asked.agent_id, table.id)) return;
+    const privateTo = asked.private_to ?? null;
+    const message = svc.messages.create({
+      tableId: table.id,
+      kind: 'system',
+      body: note,
+      meta: { approvalResult: true },
+      privateTo,
+    });
+    svc.hub.broadcast(makeEvent('message.created', { message }, table.id));
+    svc.runs.create({
+      tableId: table.id,
+      ownerId: asked.owner_id,
+      agentId: asked.agent_id,
+      triggerMessageId: message.id,
+      privateTo,
+    });
+    dispatch(asked.owner_id);
+  }
+
   /** How many tables each owner's helper runs at once (its hello; older helpers: 1). ADR 0032. */
   const capacity = new Map<string, number>();
 
@@ -680,6 +708,7 @@ export function createRunService(svc: Services): RunService {
     },
 
     checkAutoCompress,
+    onApprovalResult,
 
     onChatMessage(message, author, opts = {}) {
       checkAutoCompress(message.tableId, author.id);

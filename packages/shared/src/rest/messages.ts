@@ -44,6 +44,8 @@ export const MessageMeta = z
           .optional(),
       })
       .optional(),
+    /** ADR 0059: the app's note that an AI's push or deploy request was declined or failed. */
+    approvalResult: z.literal(true).optional(),
     /** A session handoff summary (ADR 0020), shown collapsible. */
     handoff: z.object({ summary: z.string(), ownerId: Ulid.optional() }).optional(),
     /**
