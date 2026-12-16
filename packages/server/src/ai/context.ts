@@ -306,5 +306,6 @@ export async function runContext(
     ),
     projectDocs: chatOnly && run.mode === 'handoff' ? [] : await projectDocs(svc, table, chatOnly),
     conversation: svc.convos.contextFor(run),
+    canStartWith: svc.convos.canStartWith(run),
   };
 }

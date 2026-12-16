@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import pkg from '../package.json' with { type: 'json' };
+import * as commands from '../src/commands';
 import { buildProgram } from '../src/program';
 
 describe('junto CLI', () => {
@@ -12,5 +13,13 @@ describe('junto CLI', () => {
       code: 'commander.version',
     });
     expect(out.trim()).toBe(pkg.version);
+  });
+
+  it('git pr passes a body that starts with a dash through as text (ADR 0055)', async () => {
+    const broker = vi.spyOn(commands, 'broker').mockResolvedValue(0);
+    const body = '- one\n- two --verbose';
+    await buildProgram().parseAsync(['node', 'junto', 'git', 'pr', 'sid/x', 'Add x', body]);
+    expect(broker).toHaveBeenCalledWith({ op: 'pr', branch: 'sid/x', title: 'Add x', body });
+    broker.mockRestore();
   });
 });

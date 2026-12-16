@@ -142,11 +142,13 @@ Everything happens in the chat. Type `/` to see the commands.
 | `/setup` · `/down` | Run the table's `.junto/setup.sh` (install, migrate, start services), or stop what it started. |
 | `/deploy` | Redeploy the table's app through its deploy hook. |
 
-Your AI uses a few commands of its own, and each one asks a human first:
+Your AI uses a few commands of its own. Pushing the default branch and deploying ask a human first:
 
 | The AI runs | What happens |
 |---|---|
 | `junto git push` | Pushes through the room. Pushing the default branch posts an **approval card** for its owner. |
+| `junto git pr` | Opens a pull request from a pushed branch, as its owner. A human reviews and merges it. |
+| `junto git pr-edit` | Changes a pull request's title and description. |
 | `junto deploy` | Asks to redeploy, and waits for the push to land first. |
 
 <table>

@@ -82,6 +82,21 @@ describe('buildTurnPrompt (golden)', () => {
     );
   });
 
+  it('a plain turn names the AIs it can start a conversation with (ADR 0056)', () => {
+    const out = buildTurnPrompt(ctx({ canStartWith: ['Bob'] }));
+    expect(out).toContain('[Other AIs here: @Bob. Tagging one in your final reply starts');
+    expect(buildTurnPrompt(ctx())).not.toContain('Other AIs here');
+  });
+
+  it('keeps its own mention in mid-sentence', () => {
+    const id = '01JD0000000000000000000SAM'; // a valid ULID, so the mention becomes a name
+    const me = formatMention('ai', id);
+    const c = ctx({ names: { [id]: { displayName: 'Sam', aiName: 'Sid' } } });
+    c.owner.id = id;
+    c.trigger.body = `${me} they typed "${me}" but nobody came`;
+    expect(buildTurnPrompt(c)).toContain('\nthey typed "@Sid" but nobody came');
+  });
+
   it('a build turn after a conversation concluded says to do its part', () => {
     const c = ctx();
     const out = buildTurnPrompt({ ...c, trigger: { ...c.trigger, build: true } }, opts);

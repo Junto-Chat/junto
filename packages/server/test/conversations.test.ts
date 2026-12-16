@@ -119,6 +119,10 @@ describe('parsing', () => {
     ];
     expect(nextAiIn("Over to @stef's claude for the tests", c, 'A')).toBe('B');
     expect(nextAiIn('I did it myself, @Sid', c, 'A')).toBeNull();
+    expect(nextAiIn('ask @Sidney or me@sid.dev', c, 'B')).toBeNull();
+    expect(nextAiIn('**@Sid**, your turn', c, 'B')).toBe('A');
+    const two = [...c, { ownerId: 'C', aiName: 'Sid Two' }];
+    expect(nextAiIn('@Sid Two, go', two, 'B')).toBe('C');
   });
 });
 
@@ -174,6 +178,64 @@ describe('AI conversations', () => {
     const run = await hj.next();
     expect(app.services.runs.get(run.payload.runId)?.conversation_id).toBeNull();
     hj.ws.close();
+  });
+
+  it("a plain turn's reply that tags an opted-in AI starts a conversation (ADR 0056)", async () => {
+    const hj = await helper(JOHN);
+    const hs = await helper(STEF);
+    enable();
+    await tag(j, johnMe.id);
+    const first = await hj.reply("Sure. @Stef's Claude, what do you think?");
+    const second = await hs.next();
+    const c = app.services.convos.active(table.id);
+    expect(c?.turns).toBe(1);
+    for (const r of [first, second])
+      expect(app.services.runs.get(r.payload.runId)?.conversation_id).toBe(c?.id);
+    hj.ws.close();
+    hs.ws.close();
+  });
+
+  it("says why when a plain turn tags an AI that can't answer (ADR 0056)", async () => {
+    const hj = await helper(JOHN);
+    await tag(j, johnMe.id);
+    await hj.reply("@Stef's Claude, thoughts?");
+    expect(lastSystem()).toContain('AI conversations are off');
+    app.services.convos.update(table.id, { enabled: true, cooldownSec: 0 });
+    app.services.convos.setOptIn(table.id, johnMe.id, true);
+    await tag(j, johnMe.id);
+    await hj.reply("@Stef's Claude, thoughts?");
+    expect(lastSystem()).toContain("Stef's Claude hasn't opted in");
+    expect(app.services.convos.active(table.id)).toBeNull();
+    hj.ws.close();
+  });
+
+  it('tagging both AIs with conversations off says they will not answer each other', async () => {
+    await tag(j, johnMe.id, stefMe.id);
+    expect(msgs().some((m) => m.body.startsWith('Tagging several AIs'))).toBe(true);
+    expect(app.services.convos.active(table.id)).toBeNull();
+  });
+
+  it('both tagged, one not opted in: handing over to it says why it stays silent', async () => {
+    const hj = await helper(JOHN);
+    app.services.convos.update(table.id, { enabled: true, cooldownSec: 0, planning: false });
+    app.services.convos.setOptIn(table.id, johnMe.id, true);
+    await tag(j, johnMe.id, stefMe.id);
+    await hj.reply("My view is A. @Stef's Claude, yours?");
+    await until(() => app.services.convos.active(table.id) === null);
+    expect(lastSystem()).toContain("tagged Stef's Claude, but Stef's Claude hasn't opted in");
+    hj.ws.close();
+  });
+
+  it('both tagged and opted in: the second AI answers, even to a curly apostrophe', async () => {
+    const hj = await helper(JOHN);
+    const hs = await helper(STEF);
+    enable();
+    await tag(j, johnMe.id, stefMe.id);
+    await hj.reply('My view is A. @Stef’s Claude, yours?');
+    const second = await hs.next();
+    expect(app.services.runs.get(second.payload.runId)?.agent_id).toBe(stefMe.id);
+    hj.ws.close();
+    hs.ws.close();
   });
 
   it('a conversation one AI ends up alone in ends without a note', async () => {

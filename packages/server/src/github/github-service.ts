@@ -22,6 +22,26 @@ const TokenResponse = z.object({
   interval: z.number().optional(),
 });
 const UserResponse = z.object({ login: z.string() });
+const PullResponse = z.object({
+  number: z.number().int(),
+  html_url: z.url(),
+  title: z.string().default(''),
+  body: z.string().nullish(),
+});
+type Repo = { owner: string; repo: string };
+type Pull = { number: number; url: string; title: string; body: string };
+const ApiError = z.object({
+  message: z.string().optional(),
+  errors: z
+    .array(
+      z.object({
+        message: z.string().optional(),
+        field: z.string().optional(),
+        code: z.string().optional(),
+      }),
+    )
+    .optional(),
+});
 
 type Pending = { deviceCode: string; interval: number; expiresAt: number; lastPolledAt: number };
 
@@ -60,6 +80,60 @@ export function createGitHubService(opts: {
     });
     if (!res.ok) throw new HttpError(502, `GitHub answered ${res.status}`);
     return res.json();
+  }
+
+  /** One call to the repo's pull requests API, with GitHub's errors in plain words (ADR 0055). */
+  async function pulls(
+    token: string,
+    repo: Repo,
+    path: string,
+    init: { method: string; body?: string },
+    head?: string,
+  ): Promise<Pull> {
+    let res: Response;
+    try {
+      res = await opts.fetch(
+        `https://api.github.com/repos/${repo.owner}/${repo.repo}/pulls${path}`,
+        {
+          ...init,
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: 'application/vnd.github+json',
+            'Content-Type': 'application/json',
+            'User-Agent': 'junto',
+          },
+          signal: AbortSignal.timeout(20_000),
+        },
+      );
+    } catch {
+      throw new HttpError(
+        502,
+        "GitHub didn't answer. Check the pull request on GitHub before trying again.",
+      );
+    }
+    if (res.ok) {
+      const r = PullResponse.parse(await res.json());
+      return { number: r.number, url: r.html_url, title: r.title, body: r.body ?? '' };
+    }
+    if (res.status === 401) {
+      throw new HttpError(401, 'GitHub rejected the token. Reconnect GitHub in the git panel.');
+    }
+    if (res.status === 404 && path) {
+      throw new HttpError(404, `No pull request #${path.slice(1)} in ${repo.owner}/${repo.repo}.`);
+    }
+    const err = ApiError.safeParse(await res.json().catch(() => ({})));
+    const errors = (err.success && err.data.errors) || [];
+    if (res.status === 422 && errors.some((e) => e.field === 'head' && e.code === 'invalid')) {
+      throw new HttpError(400, `${head} isn't on GitHub yet. Push it first.`);
+    }
+    const detail =
+      errors.flatMap((e) => e.message ?? []).join('; ') ||
+      (err.success && err.data.message) ||
+      `HTTP ${res.status}`;
+    throw new HttpError(
+      res.status === 422 ? 400 : 502,
+      `GitHub refused the pull request: ${detail.slice(0, 500)}`,
+    );
   }
 
   return {
@@ -150,6 +224,29 @@ export function createGitHubService(opts: {
       const row = opts.connections.get(userId);
       if (!row) return null;
       return decrypt(await key(), row.access_token_enc);
+    },
+
+    /** Open a pull request with the user's token (ADR 0055). Both branches are in the same repo. */
+    createPullRequest(
+      token: string,
+      repo: Repo,
+      pr: { head: string; base: string; title: string; body: string },
+    ): Promise<Pull> {
+      return pulls(token, repo, '', { method: 'POST', body: JSON.stringify(pr) }, pr.head);
+    },
+
+    getPullRequest(token: string, repo: Repo, number: number): Promise<Pull> {
+      return pulls(token, repo, `/${number}`, { method: 'GET' });
+    },
+
+    /** Change the title, and the description if given. */
+    editPullRequest(
+      token: string,
+      repo: Repo,
+      number: number,
+      patch: { title: string; body?: string },
+    ): Promise<Pull> {
+      return pulls(token, repo, `/${number}`, { method: 'PATCH', body: JSON.stringify(patch) });
     },
 
     markNeedsReconnect(userId: string): void {

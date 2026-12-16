@@ -112,6 +112,25 @@ export function buildProgram(): Command {
     .action(async (branch?: string) => {
       process.exitCode = await broker({ op: 'push', ...(branch ? { branch } : {}) });
     });
+  git
+    .command('pr <branch> <title> [body]')
+    .description("open a pull request from a pushed branch into the table's default branch")
+    .allowUnknownOption() // a Markdown body may start with "- "
+    .action(async (branch: string, title: string, body?: string) => {
+      process.exitCode = await broker({ op: 'pr', branch, title, body: body ?? '' });
+    });
+  git
+    .command('pr-edit <number> [title] [body]')
+    .description("change a pull request's title and description (number alone: show them)")
+    .allowUnknownOption()
+    .action(async (number: string, title?: string, body?: string) => {
+      process.exitCode = await broker({
+        op: 'pr-edit',
+        number: Number(number),
+        ...(title !== undefined ? { title } : {}),
+        ...(body !== undefined ? { body } : {}),
+      });
+    });
   program
     .command('deploy')
     .description("ask to redeploy the table's app (you approve in the chat)")

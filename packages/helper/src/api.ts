@@ -4,6 +4,8 @@ import {
   RunContext,
   ServerInfo,
   type AiGitRequest,
+  type AiPullRequest,
+  type AiPullRequestEdit,
 } from '@junto/shared';
 import type { z } from 'zod';
 
@@ -45,6 +47,9 @@ export function serverApi(serverUrl: string, devAs?: string) {
     runContext: (runId: string) => get(`/api/runs/${runId}/context?chatOnly=1`, RunContext),
     /** ADR 0028: the AI's network git and deploy requests, as this device's user. */
     aiGit: (req: AiGitRequest) => post('/api/ai/git', req, AiBrokerResult),
+    aiPullRequest: (req: AiPullRequest) => post('/api/ai/pull-request', req, AiBrokerResult),
+    aiPullRequestEdit: (req: AiPullRequestEdit) =>
+      post('/api/ai/pull-request/edit', req, AiBrokerResult),
     aiDeploy: (runId?: string) => post('/api/ai/deploy', runId ? { runId } : {}, AiBrokerResult),
     /** ADR 0031: a file for a message (here: one the owner's AI made), as this device's user. */
     async upload(tableId: string, name: string, bytes: Buffer): Promise<Attachment> {

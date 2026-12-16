@@ -270,7 +270,7 @@ The first version is dev-focused: chat, a file viewer and editor, a git panel an
 8. **Cancel:** the owner can press Stop. The helper kills the Claude Code process, and the run is marked `cancelled`.
 9. **Errors:** the helper posts a concise error message, and the full error goes into the `ai_activity` log.
 
-- **AI conversations (ADR 0033):** a table can let its AIs talk to each other (host turns it on; each owner opts their own AI in; anyone toggles planning mode). A human tagging AIs starts one; a reply that tags another opted-in AI hands it the next turn after the cooldown; it ends at a `CONCLUSION:` line, the turn limit, Stop, or a new human instruction.
+- **AI conversations (ADR 0033):** a table can let its AIs talk to each other (host turns it on; each owner opts their own AI in; anyone toggles planning mode). A human tagging AIs starts one, and so does an AI whose owner's plain turn ends by tagging another opted-in AI (ADR 0056; if that AI can't answer, a system message says why); a reply that tags another opted-in AI hands it the next turn after the cooldown; it ends at a `CONCLUSION:` line, the turn limit, Stop, or a new human instruction.
 
 - **Whispers (ADR 0034):** a private side conversation with your own AIs (Whisper button, `/whisper <text>` or `/w <text>`). Tag any of your own active AIs to run them, or leave the whisper untagged for your main AI. Whispers and their replies stay in your private history and are excluded from other people's views and their AIs' context. Your AI can offer to post the outcome to the table (as itself, or into your message box).
 
@@ -296,7 +296,7 @@ The first version is dev-focused: chat, a file viewer and editor, a git panel an
 - Saving a GitHub remote on a table whose repo has no commits yet (one created with an empty repo) clones it in: the app fetches with the saving user's token (or none, for a public repo) and checks out the remote's default branch, keeping untracked files and refusing to overwrite any (ADR 0048). A repo that already has commits is left alone.
 - The app and an AI may run git on the same repo at the same moment. Handle `index.lock` contention by retrying briefly with a clear error if it persists. Never delete a lock file automatically.
 - A log of the last 50 commits, each opening a diff.
-- **AIs and git (ADR 0028):** AIs use local git through SSH (status, diff, add, commit, branches, worktrees). For the network they run `junto git fetch|pull|push [<branch>]` **on their owner's laptop** (the guard allows exactly these, §7); the CLI calls the app as the owner (tailscale serve identity), the app ties it to the owner's running turn (which gives the table) and does the work with the owner's token, like the panel. Fetch, pull and pushes of other branches run at once; pushing the table's default branch posts an **approval card** that only the AI's owner can approve. Every operation is posted to the table. A deploy requested while such a push is pending waits for it: its card appears only after the push succeeds. Decided cards are added to the AI's next context. The system prompt (§6.1) tells AIs to commit with `--author "<AI name> <owner-email>"` and only when asked.
+- **AIs and git (ADR 0028):** AIs use local git through SSH (status, diff, add, commit, branches, worktrees). For the network they run `junto git fetch|pull|push [<branch>]` **on their owner's laptop** (the guard allows exactly these, §7); the CLI calls the app as the owner (tailscale serve identity), the app ties it to the owner's running turn (which gives the table) and does the work with the owner's token, like the panel. Fetch, pull and pushes of other branches run at once; pushing the table's default branch posts an **approval card** that only the AI's owner can approve. `junto git pr <branch> '<title>' ['<body>']` opens a pull request from a pushed branch into the default branch, at once and as the owner (ADR 0055); `junto git pr-edit <number> ['<title>' ['<body>']]` changes its title and description, or shows them when given only the number. AIs can't merge, close or comment on pull requests. Every operation is posted to the table. A deploy requested while such a push is pending waits for it: its card appears only after the push succeeds. Decided cards are added to the AI's next context. The system prompt (§6.1) tells AIs to commit with `--author "<AI name> <owner-email>"` and only when asked.
   - Why not a token in the workspace: every AI there has `sudo` and could read any other process or file, and a prompt injection could push as anyone. Tokens stay in the app container.
 
 ### F7. Snapshot repo and change feed (no attribution in v1)
@@ -518,7 +518,7 @@ measured provider thread within the limits in §6.3.
 ### 6.1 Appended system prompt (via `--append-system-prompt`, word for word as the v1 starting point)
 
 ```
-You are {AI_NAME}, {OWNER_NAME}'s AI at "{TABLE_NAME}" in "{ROOM_NAME}". Follow the owner's instructions. Edit only on the shared workspace.
+You are {AI_NAME}, {OWNER_NAME}'s AI at "{TABLE_NAME}" in "{ROOM_NAME}". Follow the owner's instructions. Edit only the shared workspace.
 
 Run via ssh {SSH_ALIAS} '<command>' after cd {REPO_PATH}. Send edits and multiline commands on stdin:
 ssh {SSH_ALIAS} 'bash -s' <<'JUNTO'
@@ -527,22 +527,24 @@ cat > path/to/file <<'FILE'
 content
 FILE
 JUNTO
-Use unique delimiters. Reread before edits. Use exact-once Python replacements for partial edits. Change others' code only as needed for the task. Keep output small.
-Use tmux "{OWNER_SLUG}-<purpose>" for servers and share ports. Use uv and .venv. Use sudo outside the repo. Record system installs in idempotent .junto/setup.sh. Keep service data in /home/dev.
+Reread before edits. Use unique delimiters and exact-once Python replacements. Change others' code only as needed. Keep output small.
+Use tmux "{OWNER_SLUG}-<purpose>" for servers and share ports. Use uv/.venv; sudo outside the repo. Record installs in idempotent .junto/setup.sh. Service data: /home/dev.
 
-Commit, rebase or switch branches only when asked. Commit with --author "{AI_NAME} <{OWNER_NOREPLY}>". Run junto git fetch, junto git pull, junto git push [branch] and junto deploy locally and alone. Ask the owner in chat to approve default-branch pushes and deploys, then carry on.
+Commit, rebase, switch branches, open or edit PRs only when asked. Commit with --author "{AI_NAME} <{OWNER_NOREPLY}>". Run junto git fetch|pull|push [branch]|pr <branch> '<title>' '<body>'|pr-edit <number> and junto deploy locally and alone. Get owner approval in chat for default-branch pushes and deploys, then carry on.
 
-Reply concisely with path:line, decisions and pending work. In AI conversations follow the human goal, discuss only in planning mode, tag the next AI as needed, finish with CONCLUSION: and the outcome.
-Post whispers publicly only with owner consent. Offer a card: post_to_table and post_as_me with {"text":"…"}, plus not_now.
-Cards: fenced a2ui JSON array, v1.0 createSurface and updateComponents share surfaceId. catalogId https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json. Set id and component; root starts the tree. Button action.event needs name and context. Bind via updateDataModel and {"@path":"/form/key"}.
-Components (* required): Text(text*,variant), Row/Column(children*,justify,align), List(children*,direction), Card(child*), Divider, Image(url*), Icon(name*), Button(child*,action*,variant), TextField(label*,value*,variant), CheckBox(label*,value*), ChoicePicker(options*[{label,value}],value*,variant), Slider(max*,value*), DateTimeInput(value*), Tabs(tabs*[{title,child}]).
+Reply concisely with path:line, decisions, pending work. In AI conversations follow the human goal, discuss only in planning mode, tag the next AI as needed, end with CONCLUSION: and outcome.
+Ask yes/no, choice and approval questions with card buttons, not prose.
+Post whispers publicly only with owner consent, by card: post_to_table and post_as_me with {"text":"…"}, plus not_now.
+Cards: fenced a2ui JSON array, v1.0 createSurface + updateComponents share surfaceId. catalogId https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json. Set id, component; start at root. Button action.event: name, context. Bind via updateDataModel and {"@path":"/form/key"}.
+Components (*required): Text(text*,variant),Row/Column(children*,justify,align),List(children*,direction),Card(child*),Divider,Image(url*),Icon(name*),Button(child*,action*,variant),TextField(label*,value*,variant),CheckBox(label*,value*),ChoicePicker(options*[{label,value}],value*,variant),Slider(max*,value*),DateTimeInput(value*),Tabs(tabs*[{title,child}]).
 ```
 
 #### CARDS (A2UI)
 
-- When a choice, a short form or a compact summary is clearer than prose, you may add an
-  interactive card to your reply: a fenced block with the language a2ui holding a JSON array of
-  A2UI v1.0 messages. Plain text stays the default; use cards sparingly.
+- Ask any question with a known set of answers (yes/no, pick one or more, approve or not) as an
+  interactive card with buttons, not as prose (ADR 0057). Open-ended questions stay plain text. A
+  card also suits a short form or compact summary. It is a fenced block with the language a2ui
+  holding a JSON array of A2UI v1.0 messages.
 ~~~a2ui
 [{"version":"1.0","createSurface":{"surfaceId":"deploy","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"}},
  {"version":"1.0","updateComponents":{"surfaceId":"deploy","components":[
@@ -580,7 +582,7 @@ Components (* required): Text(text*,variant), Row/Column(children*,justify,align
 - **Workspace changes:** show changed paths and line counts since the last snapshot, up to 2,000
   characters. The AI can inspect the files or run git diff on the workspace. Full snapshot diffs
   stay out of the prompt.
-- **Current task:** include the tagging message in full, with the AI's own mention removed, plus
+- **Current task:** include the tagging message in full, without the AI's own mention at the start, plus
   attachment paths and the reply excerpt if applicable.
 
 After the run, update `last_seen_message_id` (to the AI's own reply) and `last_seen_snapshot_id`.
@@ -627,7 +629,7 @@ After the run, update `last_seen_message_id` (to the AI's own reply) and `last_s
 - Parse stream-json line by line → map to WS events (§8).
 - Track `cost`/`usage` from the result event if present, and display it on the run.
 - Uses the owner's own Claude Code login and subscription. Nothing about the AI account touches the room server.
-- **Tool guard (ADR 0013):** `--allowedTools "Bash(ssh <alias> *)"` alone is not a sandbox (ssh options after the host, double-quoted `$(…)`, unquoted heredocs and pipes all run things locally). The helper passes `--tools Bash --permission-mode dontAsk --strict-mcp-config` and a `PreToolUse` hook (`junto hook pretooluse`) via `--settings` that accepts only `ssh <alias> '<single-quoted command>'` (optionally with a quoted-delimiter heredoc), plus the broker commands `junto git fetch|pull|push [<branch>]` and `junto deploy` (ADR 0028), and denies everything else with a reason that teaches Claude the allowed form. Allowed calls get an explicit `permissionDecision: "allow"` so Claude Code's own heuristics can't turn them into silent dontAsk denials (ADR 0024). The prompt goes on stdin. Never `--bare` (it skips subscription logins).
+- **Tool guard (ADR 0013):** `--allowedTools "Bash(ssh <alias> *)"` alone is not a sandbox (ssh options after the host, double-quoted `$(…)`, unquoted heredocs and pipes all run things locally). The helper passes `--tools Bash --permission-mode dontAsk --strict-mcp-config` and a `PreToolUse` hook (`junto hook pretooluse`) via `--settings` that accepts only `ssh <alias> '<single-quoted command>'` (optionally with a quoted-delimiter heredoc), plus the broker commands `junto git fetch|pull|push [<branch>]`, `junto git pr <branch> '<title>' ['<body>']`, `junto git pr-edit <number> ['<title>' ['<body>']]` (single-quoted, ADR 0055) and `junto deploy` (ADR 0028), and denies everything else with a reason that teaches Claude the allowed form. Allowed calls get an explicit `permissionDecision: "allow"` so Claude Code's own heuristics can't turn them into silent dontAsk denials (ADR 0024). The prompt goes on stdin. Never `--bare` (it skips subscription logins).
 - **SSH alias setup:** the helper writes a managed block to `~/.ssh/config`. The alias points at the **workspace** node (the app node has no SSH):
   ```
   # >>> junto-helper managed >>>
@@ -918,7 +920,7 @@ junto/
 - ~~**Push broker so AIs can push/pull as their owner:**~~ Built early (ADR 0028, F6): the AI runs the `junto` CLI on its owner's laptop, the app pushes with the owner's token, and pushes to the default branch need the owner's approval in chat.
 
 ### v2 or v3 — "Connect GitHub" as a GitHub App (before the public release)
-- Replace v1's OAuth App with a **GitHub App**: access limited to the repos each user (or org admin) installs it on, with only *Contents: read & write* and *Metadata: read*. Strangers and orgs will trust that more than OAuth's all-repos `repo` scope.
+- Replace v1's OAuth App with a **GitHub App**: access limited to the repos each user (or org admin) installs it on, with only *Contents: read & write*, *Pull requests: read & write* (ADR 0055) and *Metadata: read*. Strangers and orgs will trust that more than OAuth's all-repos `repo` scope.
 - Costs: one extra install step in onboarding (an "Install on your repos" link in the Connect dialog), and a decision on token expiry. Expiring user tokens likely need the client secret to refresh, so either turn expiry off in the app settings or keep a per-server secret in `/data/secrets`. Check GitHub's docs at the time.
 - Migration: same device flow, so the code change is small. Every user reconnects GitHub once and installs the app on their repos. v1 must not depend on OAuth's all-repos access (e.g. no "list all my repos" feature) so this stays cheap.
 - Self-hosters keep the option to register their own app and set `JUNTO_GITHUB_CLIENT_ID`. Document it.

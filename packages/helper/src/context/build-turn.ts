@@ -66,6 +66,13 @@ function keepRecentChat(lines: string[], messages: RunContext['messages']): stri
   return lines.filter((_, i) => kept.has(i));
 }
 
+/** Drop the AI's own mention from the start of the message. */
+function withoutLeading(body: string, own: string): string {
+  let rest = body.trimStart();
+  while (rest.startsWith(own)) rest = rest.slice(own.length).trimStart();
+  return rest;
+}
+
 /**
  * The per-turn user message (SPEC §6.2): bounded chat, workspace changes and the trigger.
  * Pure: the same context always gives the same text (golden-tested).
@@ -167,9 +174,9 @@ export function buildTurnPrompt(ctx: RunContext, opts: Opts = {}): string {
     }
   }
 
-  // The task: this AI's own mention removed.
+  // The task, without the mention that addressed this AI. Later ones stay: they're part of the sentence.
   const own = formatMention('ai', ctx.owner.id);
-  const task = render(ctx.trigger.body.split(own).join('')).trim();
+  const task = render(withoutLeading(ctx.trigger.body, own)).trim();
   const taskText = ctx.chatOnly ? task : task.replace(/[ \t]{2,}/g, ' ');
   const conv = ctx.conversation;
   if (conv) {
@@ -180,6 +187,11 @@ export function buildTurnPrompt(ctx: RunContext, opts: Opts = {}): string {
       conv.others.length > 0
         ? `Other AIs you can hand the next turn to: ${conv.others.map((n) => `@${n}`).join(', ')}`
         : 'No other AI has joined; finish the goal yourself and end with CONCLUSION.',
+    );
+  } else if (ctx.canStartWith?.length) {
+    out.push(
+      '',
+      `[Other AIs here: ${ctx.canStartWith.map((n) => `@${n}`).join(', ')}. Tagging one in your final reply starts an AI conversation and gives it the next turn. Do that only if the task asks for it; otherwise write names without @.]`,
     );
   }
   out.push(

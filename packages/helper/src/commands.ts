@@ -72,11 +72,15 @@ export function hermesHookOutput(input: unknown, alias: string): string {
 }
 
 /**
- * `junto git fetch|pull|push [<branch>]` and `junto deploy` (ADR 0028). The AI runs these on this laptop;
+ * `junto git fetch|pull|push [<branch>]`, `junto git pr|pr-edit` (ADR 0055) and `junto deploy` (ADR 0028). The AI runs these on this laptop;
  * the app does the work with this user's GitHub token, tied to their AI's running turn.
  */
 export async function broker(
-  req: { op: 'fetch' | 'pull' | 'push'; branch?: string } | 'deploy',
+  req:
+    | { op: 'fetch' | 'pull' | 'push'; branch?: string }
+    | { op: 'pr'; branch: string; title: string; body: string }
+    | { op: 'pr-edit'; number: number; title?: string; body?: string }
+    | 'deploy',
 ): Promise<number> {
   const config = await loadConfig();
   if (!config) {
@@ -92,7 +96,21 @@ export async function broker(
     const r =
       req === 'deploy'
         ? await api.aiDeploy(runId)
-        : await api.aiGit({ ...req, ...(runId ? { runId } : {}) });
+        : req.op === 'pr'
+          ? await api.aiPullRequest({
+              branch: req.branch,
+              title: req.title,
+              body: req.body,
+              ...(runId ? { runId } : {}),
+            })
+          : req.op === 'pr-edit'
+            ? await api.aiPullRequestEdit({
+                number: req.number,
+                ...(req.title !== undefined ? { title: req.title } : {}),
+                ...(req.body !== undefined ? { body: req.body } : {}),
+                ...(runId ? { runId } : {}),
+              })
+            : await api.aiGit({ ...req, ...(runId ? { runId } : {}) });
     say(r.message);
     return 0;
   } catch (e) {

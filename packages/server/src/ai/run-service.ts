@@ -716,6 +716,12 @@ export function createRunService(svc: Services): RunService {
           '@AIs starts an AI conversation, and those are off at this table. The host can turn them on in Table settings → AI conversations.',
         );
       }
+      if (!allAis && !enabled && tagged.length >= 2) {
+        postSystem(
+          tableId,
+          "Tagging several AIs starts an AI conversation, and those are off at this table, so they won't answer each other. The host can turn them on in Table settings → AI conversations.",
+        );
+      }
       const collab = enabled && (allAis || tagged.length >= 2);
       // Who takes part: the tagged AIs that opted in (in the order tagged), or with @AIs every opted-in
       // AI (the author's own first, then the tagged ones, then the rest).

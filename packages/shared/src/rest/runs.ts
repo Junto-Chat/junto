@@ -88,6 +88,8 @@ export const RunContext = z.object({
   projectDocs: z.array(ProjectDoc),
   /** Set when this turn is part of an AI conversation (ADR 0033). Older servers don't send it. */
   conversation: RunConversation.nullable().optional(),
+  /** AIs this plain turn can start a conversation with by tagging one (ADR 0056). Older servers don't send it. */
+  canStartWith: z.array(z.string()).optional(),
 });
 export type RunContext = z.infer<typeof RunContext>;
 

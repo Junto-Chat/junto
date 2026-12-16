@@ -28,6 +28,34 @@ export const AiGitRequest = z.object({
   runId: Ulid.optional(),
 });
 
+/** POST /api/ai/pull-request: from an already pushed branch into the table's default branch (ADR 0055). */
+const PullTitle = z
+  .string()
+  .trim()
+  .min(1, 'a pull request needs a title')
+  .max(256)
+  .regex(/^[^\r\n]*$/, 'the title must be one line');
+const PullBody = z.string().max(60_000);
+export const AiPullRequest = z.object({
+  branch: BrokerBranch,
+  title: PullTitle,
+  body: PullBody.default(''),
+  /** The turn asking, as for AiGitRequest. */
+  runId: Ulid.optional(),
+});
+export type AiPullRequest = z.infer<typeof AiPullRequest>;
+
+/** POST /api/ai/pull-request/edit: a new title, and body if given. With neither, shows the current text. */
+export const AiPullRequestEdit = z
+  .object({
+    number: z.number().int().positive().max(999_999_999),
+    title: PullTitle.optional(),
+    body: PullBody.optional(),
+    runId: Ulid.optional(),
+  })
+  .refine((r) => r.body === undefined || r.title !== undefined, 'a new body needs a title too');
+export type AiPullRequestEdit = z.infer<typeof AiPullRequestEdit>;
+
 /** POST /api/ai/deploy */
 export const AiDeployRequest = z.object({ runId: Ulid.optional() });
 export type AiGitRequest = z.infer<typeof AiGitRequest>;

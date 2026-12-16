@@ -8,6 +8,8 @@ import { BrokerBranch } from '@junto/shared';
  *   DELIM
  * plus the broker commands (ADR 0028), run locally by the `junto` CLI as the owner:
  *   junto git fetch | junto git pull | junto git push [<branch>] | junto deploy
+ *   junto git pr <branch> '<title>' ['<body>']   (ADR 0055)
+ *   junto git pr-edit <number> ['<title>' ['<body>']]
  * '<remote command>' = single-quoted pieces joined by \' (the '\'' idiom). Single quotes mean
  * nothing is expanded locally: no $(…), no `…`, no $VAR, no globs. When in doubt, deny: Claude
  * reads the reason and retries in the allowed form.
@@ -16,6 +18,10 @@ const SQ = String.raw`'[^']*'(?:\\''[^']*')*`;
 
 /** `junto git …` / `junto deploy`: fixed words, plus a branch name restricted to [A-Za-z0-9._/-]. */
 const BROKER = /^junto (?:git (?:fetch|pull|push(?: ([^\s]+))?)|deploy)$/;
+
+/** `junto git pr`: a branch, then a title and optional body, single-quoted like a remote command. */
+const PULL_REQUEST = new RegExp(`^junto git pr ([^\\s]+) ${SQ}(?: ${SQ})?$`);
+const PULL_REQUEST_EDIT = new RegExp(`^junto git pr-edit [1-9][0-9]{0,8}(?: ${SQ}){0,2}$`);
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -33,8 +39,10 @@ export function denyReason(alias: string): string {
     '...any content, any quotes...',
     'FILE',
     'JUNTO',
-    'For fetch, pull, push or deploy, run one of these on its own, NOT via ssh:',
+    'For fetch, pull, push, pull requests or deploy, run one of these on its own, NOT via ssh:',
     'junto git fetch | junto git pull | junto git push [<branch>] | junto deploy',
+    "junto git pr <branch> '<title>' '<body>' (the body may span lines; write an apostrophe as '\\'')",
+    "junto git pr-edit <number> '<title>' '<body>' (number alone shows the current text; read it before replacing it)",
   ].join('\n');
 }
 
@@ -43,7 +51,8 @@ export function checkCommand(command: string, alias: string): GuardResult {
   const cmd = command.replace(/\s+$/, '');
   const a = escapeRegExp(alias);
 
-  const broker = BROKER.exec(cmd);
+  if (PULL_REQUEST_EDIT.test(cmd)) return { ok: true };
+  const broker = BROKER.exec(cmd) ?? PULL_REQUEST.exec(cmd);
   if (broker) {
     const branch = broker[1];
     if (branch === undefined || BrokerBranch.safeParse(branch).success) return { ok: true };

@@ -52,17 +52,21 @@ export function nextAiIn(
   candidates: { ownerId: string; aiName: string }[],
   selfId: string,
 ): string | null {
-  let best: { at: number; id: string } | null = null;
-  const lower = text.toLowerCase();
+  let best: { at: number; length: number; id: string } | null = null;
   for (const c of candidates) {
     if (c.ownerId === selfId) continue;
-    const at = [
-      lower.indexOf(`<@ai:${c.ownerId.toLowerCase()}>`),
-      lower.indexOf(`@${c.aiName.toLowerCase()}`),
-    ]
-      .filter((i) => i >= 0)
-      .sort((a, b) => a - b)[0];
-    if (at !== undefined && (!best || at < best.at)) best = { at, id: c.ownerId };
+    // Whole names only: "@Sid" isn't in "@Sidney" or "me@sid.dev".
+    // AIs often write a curly apostrophe: "@Stef’s Claude" is "@Stef's Claude".
+    const name = c.aiName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’]/g, "['’]");
+    const m = new RegExp(
+      `<@ai:${c.ownerId}>|(?<![\\p{L}\\p{N}_])@${name}(?![\\p{L}\\p{N}_])`,
+      'iu',
+    ).exec(text);
+    if (!m) continue;
+    const length = m[0].length;
+    // At the same spot the longer name wins ("@Sid Two" over "@Sid").
+    if (!best || m.index < best.at || (m.index === best.at && length > best.length))
+      best = { at: m.index, length, id: c.ownerId };
   }
   return best?.id ?? null;
 }
@@ -76,13 +80,15 @@ export interface Conversations {
   active(tableId: string): ConversationState | null;
   /** A human tagged AIs: start a conversation (ending one in progress). Returns its id, or null if off. */
   onHumanTag(tableId: string, authorId: string, messageId: string): string | null;
-  /** A conversation turn finished with this final reply. */
+  /** A turn finished with this final reply: hand over, or start a conversation from a plain turn (ADR 0056). */
   onTurnCompleted(run: RunRow, text: string, replyMessageId: string): void;
   onTurnFailed(run: RunRow): void;
   stop(tableId: string, userId: string): void;
   /** "Let them build" on a conclusion posted while planning mode was on (ADR 0033). */
   build(tableId: string, messageId: string): void;
   contextFor(run: RunRow): RunConversation | null;
+  /** The AIs this plain turn can start a conversation with by tagging one (ADR 0056). */
+  canStartWith(run: RunRow): string[];
   recoverAfterRestart(): void;
 }
 
@@ -127,6 +133,7 @@ export function createConversations(svc: Services): Conversations {
   const tookPart = db.prepare<[string], { owner_id: string }>(
     "SELECT DISTINCT agent_id AS owner_id FROM ai_runs WHERE conversation_id = ? AND status = 'completed'",
   );
+  const joinConversation = db.prepare('UPDATE ai_runs SET conversation_id = ? WHERE id = ?');
   const queuedOf = db.prepare<[string], RunRow>(
     "SELECT * FROM ai_runs WHERE conversation_id = ? AND status IN ('queued', 'running')",
   );
@@ -190,7 +197,47 @@ export function createConversations(svc: Services): Conversations {
     }
   }
 
-  return {
+  /** A plain turn its own owner asked for in the table: the only kind that may start a conversation. */
+  const ownersPlainTurn = (run: RunRow): boolean => {
+    if (run.conversation_id || run.private_to || run.mode !== 'turn') return false;
+    const trigger = svc.messages.get(run.trigger_message_id);
+    return trigger?.kind === 'chat' && trigger.authorUserId === run.owner_id;
+  };
+
+  /**
+   * ADR 0056: a plain turn's reply tags another AI. Start a conversation with this reply as turn 1, or say
+   * why that AI won't answer. Returns the conversation's id if one started.
+   */
+  function startFromReply(run: RunRow, text: string): string | null {
+    if (!ownersPlainTurn(run) || conclusionOf(text) !== null) return null;
+    const tableId = run.table_id;
+    const asCandidate = (id: string) => ({ ownerId: id, aiName: aiName(id) });
+    const joined = members.all(tableId).map((m) => asCandidate(m.user_id));
+    const everyone = svc.agents.list().map((a) => asCandidate(a.id));
+    const next = nextAiIn(text, joined, run.agent_id) ?? nextAiIn(text, everyone, run.agent_id);
+    if (!next) return null;
+    const from = aiName(run.agent_id);
+    const to = aiName(next);
+    const where = 'Table settings → AI conversations';
+    let why: string | null = null;
+    if (!settings(tableId).enabled)
+      why = `AI conversations are off at this table. The host can turn them on in ${where}.`;
+    else if (activeRow.get(tableId)) why = 'another AI conversation is already running here.';
+    else {
+      const out = [run.agent_id, next].filter((id) => !isMember(tableId, id)).map(aiName);
+      if (out.length > 0)
+        why = `${out.join(' and ')} ${out.length === 1 ? "hasn't" : "haven't"} opted in. Each person opts their own AI in under ${where}.`;
+    }
+    if (why) {
+      postSystem(svc, tableId, `${from} tagged ${to}, but ${to} won't answer: ${why}`);
+      return null;
+    }
+    const id = api.onHumanTag(tableId, run.owner_id, run.trigger_message_id);
+    if (id) joinConversation.run(id, run.id);
+    return id;
+  }
+
+  const api: Conversations = {
     settings,
     isMember,
     view(tableId, userId) {
@@ -249,8 +296,9 @@ export function createConversations(svc: Services): Conversations {
       return c.id;
     },
     onTurnCompleted(run, text, replyMessageId) {
-      if (!run.conversation_id) return;
-      const c = byId.get(run.conversation_id);
+      const conversationId = run.conversation_id ?? startFromReply(run, text);
+      if (!conversationId) return;
+      const c = byId.get(conversationId);
       if (!c || c.state !== 'active') return;
       bumpTurns.run(c.id);
       const turns = c.turns + 1;
@@ -301,6 +349,17 @@ export function createConversations(svc: Services): Conversations {
         .map((m) => ({ ownerId: m.user_id, aiName: aiName(m.user_id) }));
       const next = nextAiIn(text, candidates, run.agent_id);
       if (!next) {
+        // It tagged an AI that isn't taking part: say why that one won't answer (ADR 0056).
+        const everyone = svc.agents.list().map((a) => ({ ownerId: a.id, aiName: aiName(a.id) }));
+        const outside = nextAiIn(text, everyone, run.agent_id);
+        if (outside) {
+          const to = aiName(outside);
+          return finish(
+            c,
+            'ended',
+            `AI conversation ended: ${aiName(run.agent_id)} tagged ${to}, but ${to} hasn't opted in. Each person opts their own AI in under Table settings → AI conversations.`,
+          );
+        }
         // Silent when there was nobody to hand over to (the only AI taking part).
         const others = candidates.some((m) => m.ownerId !== run.agent_id);
         return finish(
@@ -389,10 +448,20 @@ export function createConversations(svc: Services): Conversations {
           .map((m) => aiName(m.user_id)),
       };
     },
+    canStartWith(run) {
+      const tableId = run.table_id;
+      if (!settings(tableId).enabled || !isMember(tableId, run.agent_id)) return [];
+      if (activeRow.get(tableId) || !ownersPlainTurn(run)) return [];
+      return members
+        .all(tableId)
+        .filter((m) => m.user_id !== run.agent_id)
+        .map((m) => aiName(m.user_id));
+    },
     recoverAfterRestart() {
       // Cooldown timers don't survive a restart: end conversations that were mid-flight.
       for (const c of allActive.all())
         finish(c, 'ended', 'AI conversation ended: the room server restarted.');
     },
   };
+  return api;
 }

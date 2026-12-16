@@ -4,6 +4,8 @@ import {
   parseGitHubUrl,
   type AiBrokerResult,
   type AiGitRequest,
+  type AiPullRequest,
+  type AiPullRequestEdit,
   type ApprovalMeta,
   type ApprovalState,
   type DeployStatus,
@@ -24,6 +26,10 @@ import { postSystem } from '../tables/repo-service';
 export interface Broker {
   /** `junto git fetch|pull|push [<branch>]` from the AI. */
   aiGit(ownerId: string, req: AiGitRequest): Promise<AiBrokerResult>;
+  /** `junto git pr <branch> '<title>' ['<body>']` from the AI (ADR 0055). */
+  aiPullRequest(ownerId: string, req: AiPullRequest): Promise<AiBrokerResult>;
+  /** `junto git pr-edit <number> ['<title>' ['<body>']]` from the AI (ADR 0055). */
+  aiPullRequestEdit(ownerId: string, req: AiPullRequestEdit): Promise<AiBrokerResult>;
   /** `junto deploy` from the AI: always an approval card. */
   aiDeploy(ownerId: string, runId?: string): AiBrokerResult;
   /** `/deploy` from a human: runs now. */
@@ -80,13 +86,17 @@ export function createBroker(svc: Services): Broker {
   async function network(
     userId: string,
     tableId: string,
-  ): Promise<{ url: string; creds: Credentials }> {
+  ): Promise<{ url: string; creds: Credentials; repo: { owner: string; repo: string } }> {
     const table = svc.tables.get(tableId)!;
     const gh = table.remote_url ? parseGitHubUrl(table.remote_url) : null;
     if (!gh) throw badRequest('This table has no GitHub remote yet. Set it in the table settings.');
     const token = await svc.github.token(userId);
     if (!token) throw badRequest(`${userName(userId)} needs to connect GitHub first.`);
-    return { url: gh.url, creds: { token, askpass: svc.config.askpassPath } };
+    return {
+      url: gh.url,
+      creds: { token, askpass: svc.config.askpassPath },
+      repo: { owner: gh.owner, repo: gh.repo },
+    };
   }
 
   async function withReconnect<T>(userId: string, fn: () => Promise<T>): Promise<T> {
@@ -260,6 +270,58 @@ export function createBroker(svc: Services): Broker {
       if (req.op === 'pull')
         postSystem(svc, table.id, `${aiName(ownerId, run.id)} pulled: ${message}`);
       return { status: 'done', message };
+    },
+
+    /** `junto git pr` from the AI: opens at once, since nothing lands until a human merges (ADR 0055). */
+    async aiPullRequest(ownerId: string, req: AiPullRequest): Promise<AiBrokerResult> {
+      const { run, table } = currentTable(ownerId, req.runId);
+      const base = defaultBranch(table.id);
+      if (req.branch === base) {
+        throw badRequest(`A pull request goes from another branch into ${base}.`);
+      }
+      const { creds, repo } = await network(ownerId, table.id);
+      const pr = await withReconnect(ownerId, () =>
+        svc.github.createPullRequest(creds.token, repo, {
+          head: req.branch,
+          base,
+          title: req.title,
+          body: req.body,
+        }),
+      );
+      postSystem(
+        svc,
+        table.id,
+        `${aiName(ownerId, run.id)} opened pull request #${pr.number} from ${req.branch} into ${base} (as ${userName(ownerId)}): ${pr.url}`,
+      );
+      return { status: 'done', message: `Opened pull request #${pr.number}: ${pr.url}` };
+    },
+
+    /** `junto git pr-edit`: without a title it only shows the text, so the AI can edit rather than overwrite. */
+    async aiPullRequestEdit(ownerId: string, req: AiPullRequestEdit): Promise<AiBrokerResult> {
+      const { run, table } = currentTable(ownerId, req.runId);
+      const { creds, repo } = await network(ownerId, table.id);
+      const { title, body } = req;
+      if (title === undefined) {
+        const pr = await withReconnect(ownerId, () =>
+          svc.github.getPullRequest(creds.token, repo, req.number),
+        );
+        return {
+          status: 'done',
+          message: `Pull request #${pr.number}: ${pr.url}\nTitle: ${pr.title}\n\n${pr.body || '(no description)'}\n\nTo change it: junto git pr-edit ${pr.number} '<title>' '<body>' (leave out the body to keep it).`,
+        };
+      }
+      const pr = await withReconnect(ownerId, () =>
+        svc.github.editPullRequest(creds.token, repo, req.number, {
+          title,
+          ...(body !== undefined ? { body } : {}),
+        }),
+      );
+      postSystem(
+        svc,
+        table.id,
+        `${aiName(ownerId, run.id)} edited pull request #${pr.number} (as ${userName(ownerId)}): ${pr.url}`,
+      );
+      return { status: 'done', message: `Edited pull request #${pr.number}: ${pr.url}` };
     },
 
     /** `junto deploy` from the AI: always an approval card. */

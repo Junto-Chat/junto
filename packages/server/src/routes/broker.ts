@@ -2,6 +2,8 @@ import {
   AiBrokerResult,
   AiDeployRequest,
   AiGitRequest,
+  AiPullRequest,
+  AiPullRequestEdit,
   ApprovalDecision,
   ApprovalIdParams,
   DeployConfig,
@@ -32,6 +34,16 @@ export function registerBrokerRoutes(app: FastifyInstance, svc: Services): void 
     '/api/ai/git',
     { schema: { body: AiGitRequest, response: { 200: AiBrokerResult } } },
     (req) => svc.broker.aiGit(req.user!.id, req.body),
+  );
+  r.post(
+    '/api/ai/pull-request',
+    { schema: { body: AiPullRequest, response: { 200: AiBrokerResult } } },
+    (req) => svc.broker.aiPullRequest(req.user!.id, req.body),
+  );
+  r.post(
+    '/api/ai/pull-request/edit',
+    { schema: { body: AiPullRequestEdit, response: { 200: AiBrokerResult } } },
+    (req) => svc.broker.aiPullRequestEdit(req.user!.id, req.body),
   );
   // Older helpers send no body; newer ones send the turn asking (JUNTO_RUN_ID).
   r.post('/api/ai/deploy', { schema: { response: { 200: AiBrokerResult } } }, (req) => {
