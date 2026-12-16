@@ -1,6 +1,7 @@
 import {
   makeEvent,
   newId,
+  plainMentionSource,
   type ConversationState,
   type Message,
   type MessageMeta,
@@ -55,13 +56,8 @@ export function nextAiIn(
   let best: { at: number; length: number; id: string } | null = null;
   for (const c of candidates) {
     if (c.ownerId === selfId) continue;
-    // Whole names only: "@Sid" isn't in "@Sidney" or "me@sid.dev".
-    // AIs often write a curly apostrophe: "@Stef’s Claude" is "@Stef's Claude".
-    const name = c.aiName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’]/g, "['’]");
-    const m = new RegExp(
-      `<@ai:${c.ownerId}>|(?<![\\p{L}\\p{N}_])@${name}(?![\\p{L}\\p{N}_])`,
-      'iu',
-    ).exec(text);
+    // The chat highlights the same matches (splitAiMentions).
+    const m = new RegExp(`<@ai:${c.ownerId}>|${plainMentionSource(c.aiName)}`, 'iu').exec(text);
     if (!m) continue;
     const length = m[0].length;
     // At the same spot the longer name wins ("@Sid Two" over "@Sid").

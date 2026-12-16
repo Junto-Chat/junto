@@ -9,6 +9,7 @@ import {
   CardDecisionsContext,
   matchPress,
   ReplacedCardsContext,
+  withCardVersion,
   type CardDecision,
 } from '../../lib/a2ui-blocks';
 import { formatTime } from '../../lib/format';
@@ -74,7 +75,8 @@ export default function A2uiCard({
       errors.push('not valid JSON');
     }
     for (const m of messages) {
-      for (const e of processor.processMessagesWithErrors([m])) errors.push(describe(e));
+      for (const e of processor.processMessagesWithErrors([withCardVersion(m)]))
+        errors.push(describe(e));
     }
     return { processor, errors };
   });

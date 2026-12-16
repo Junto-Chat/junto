@@ -18,6 +18,16 @@ function cardMessages(body: string): unknown[] {
   return out;
 }
 
+/**
+ * AIs sometimes leave a message's version out or write "v1.0"; the renderer only takes "1.0" and
+ * would drop the whole card (ADR 0058). Any other version is left for the renderer to judge.
+ */
+export function withCardVersion(msg: unknown): unknown {
+  if (!isRec(msg)) return msg;
+  const v = msg.version;
+  return v === undefined || v === 'v1.0' ? { ...msg, version: '1.0' } : msg;
+}
+
 /** The surface ids a reply's cards draw (createSurface / updateComponents), in order. */
 export function cardSurfaceIds(body: string): string[] {
   const ids: string[] = [];

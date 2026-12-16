@@ -5,7 +5,7 @@ import ReactMarkdown, { type Components } from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
 import remarkGfm from 'remark-gfm';
 import { remarkFileLinks } from './remark-file-links';
-import { remarkMentions } from './remark-mentions';
+import { remarkMentions, type AiName } from './remark-mentions';
 import type { A2uiAction } from '../components/chat/A2uiCard';
 
 // A2UI cards (proof of concept): loaded only when a reply contains one.
@@ -42,12 +42,15 @@ export function Markdown({
   renderMention,
   onFileLink,
   a2ui,
+  ais,
 }: {
   text: string;
   renderMention: MentionRenderer;
   onFileLink?: FileLinkHandler;
   /** Only AI replies pass this; elsewhere ```a2ui stays a code block. */
   a2ui?: A2uiOptions;
+  /** Only AI replies pass this: a plain "@Name" of one of these becomes a chip. */
+  ais?: AiName[];
 }) {
   const components: Components = {
     pre: ({ node, children, ...rest }) => {
@@ -128,7 +131,7 @@ export function Markdown({
   return (
     <div className="markdown">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkMentions, remarkFileLinks]}
+        remarkPlugins={[remarkGfm, [remarkMentions, { ais }], remarkFileLinks]}
         rehypePlugins={[[rehypeHighlight, { detect: false }]]}
         components={components}
       >

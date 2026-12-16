@@ -17,6 +17,32 @@ describe('chat markdown', () => {
     expect(html).toContain(`&lt;@user:${id}&gt;`);
   });
 
+  it('renders plain AI names as chips when given the AIs, but not inside code', () => {
+    const [sid, two, stef] = [newId(), newId(), newId()];
+    const ais = [
+      { id: sid, name: 'Sid' },
+      { id: two, name: 'Sid Two' },
+      { id: stef, name: "Stef's Claude" },
+    ];
+    const chips = (text: string, list?: typeof ais) =>
+      [
+        ...renderToStaticMarkup(
+          <Markdown
+            text={text}
+            renderMention={(kind, id) => <b data-chip={`${kind}:${id}`} />}
+            {...(list ? { ais: list } : {})}
+          />,
+        ).matchAll(/data-chip="ai:(\w+)"/g),
+      ].map((m) => m[1]);
+    expect(chips('**@sid**, over to you. @Sid Two and @Stef’s Claude next', ais)).toEqual([
+      sid,
+      two,
+      stef,
+    ]);
+    expect(chips('`@Sid` @Sidney me@sid.dev Sid', ais)).toEqual([]);
+    expect(chips('@Sid')).toEqual([]);
+  });
+
   it('does not render raw HTML', () => {
     const html = render('<img src=x onerror=alert(1)> <script>alert(1)</script>');
     expect(html).not.toContain('<img');

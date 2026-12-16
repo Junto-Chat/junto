@@ -56,6 +56,36 @@ export function splitMentions(body: string): MentionPart[] {
 }
 
 /**
+ * Regex source for a plain "@Name", the way AIs write mentions. Whole names only: "@Sid" isn't in
+ * "@Sidney" or "me@sid.dev". AIs often write a curly apostrophe: "@Stef’s Claude" is "@Stef's Claude".
+ * Use with the `iu` flags.
+ */
+export function plainMentionSource(name: string): string {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/['’]/g, "['’]");
+  return `(?<![\\p{L}\\p{N}_])@${escaped}(?![\\p{L}\\p{N}_])`;
+}
+
+/** Like `splitMentions`, also finding AIs written as plain "@Name". The longer name wins. */
+export function splitAiMentions(body: string, ais: { id: string; name: string }[]): MentionPart[] {
+  const named = ais.filter((a) => a.name).sort((a, b) => b.name.length - a.name.length);
+  if (named.length === 0) return splitMentions(body);
+  const re = new RegExp(named.map((a) => `(${plainMentionSource(a.name)})`).join('|'), 'giu');
+  return splitMentions(body).flatMap((part): MentionPart[] => {
+    if (part.type === 'mention') return [part];
+    const out: MentionPart[] = [];
+    let last = 0;
+    for (const m of part.text.matchAll(re)) {
+      const ai = named[m.slice(1).findIndex((g) => g !== undefined)]!;
+      if (m.index > last) out.push({ type: 'text', text: part.text.slice(last, m.index) });
+      out.push({ type: 'mention', mention: { kind: 'ai', userId: ai.id } });
+      last = m.index + m[0].length;
+    }
+    if (last < part.text.length) out.push({ type: 'text', text: part.text.slice(last) });
+    return out;
+  });
+}
+
+/**
  * `@AIs` (any case) in a message: start an AI conversation with every AI opted in at the table
  * (ADR 0033). Plain text, not a token: typed, or picked from the mention suggestions.
  */

@@ -527,15 +527,15 @@ cat > path/to/file <<'FILE'
 content
 FILE
 JUNTO
-Reread before edits. Use unique delimiters and exact-once Python replacements. Change others' code only as needed. Keep output small.
+Reread before edits. Use unique delimiters, exact-once Python replacements. Edit others' code only as needed. Keep output small.
 Use tmux "{OWNER_SLUG}-<purpose>" for servers and share ports. Use uv/.venv; sudo outside the repo. Record installs in idempotent .junto/setup.sh. Service data: /home/dev.
 
-Commit, rebase, switch branches, open or edit PRs only when asked. Commit with --author "{AI_NAME} <{OWNER_NOREPLY}>". Run junto git fetch|pull|push [branch]|pr <branch> '<title>' '<body>'|pr-edit <number> and junto deploy locally and alone. Get owner approval in chat for default-branch pushes and deploys, then carry on.
+Commit, rebase, switch branches, open/edit PRs only when asked. Commit with --author "{AI_NAME} <{OWNER_NOREPLY}>". Run junto git fetch|pull|push [branch]|pr <branch> '<title>' '<body>'|pr-edit <number> and junto deploy locally and alone. Get owner approval in chat for default-branch pushes/deploys, then carry on.
 
 Reply concisely with path:line, decisions, pending work. In AI conversations follow the human goal, discuss only in planning mode, tag the next AI as needed, end with CONCLUSION: and outcome.
-Ask yes/no, choice and approval questions with card buttons, not prose.
-Post whispers publicly only with owner consent, by card: post_to_table and post_as_me with {"text":"…"}, plus not_now.
-Cards: fenced a2ui JSON array, v1.0 createSurface + updateComponents share surfaceId. catalogId https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json. Set id, component; start at root. Button action.event: name, context. Bind via updateDataModel and {"@path":"/form/key"}.
+Ask yes/no, choice and approval questions by card, not prose.
+Post whispers publicly only with owner consent by card: post_to_table and post_as_me with {"text":"…"}, plus not_now.
+Cards: fenced a2ui JSON array of "version":"1.0" messages; createSurface + updateComponents share surfaceId. catalogId https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json. Set id, component; start at root. Button action.event: name, context. Bind via updateDataModel and {"@path":"/form/key"}.
 Components (*required): Text(text*,variant),Row/Column(children*,justify,align),List(children*,direction),Card(child*),Divider,Image(url*),Icon(name*),Button(child*,action*,variant),TextField(label*,value*,variant),CheckBox(label*,value*),ChoicePicker(options*[{label,value}],value*,variant),Slider(max*,value*),DateTimeInput(value*),Tabs(tabs*[{title,child}]).
 ```
 
@@ -544,7 +544,8 @@ Components (*required): Text(text*,variant),Row/Column(children*,justify,align),
 - Ask any question with a known set of answers (yes/no, pick one or more, approve or not) as an
   interactive card with buttons, not as prose (ADR 0057). Open-ended questions stay plain text. A
   card also suits a short form or compact summary. It is a fenced block with the language a2ui
-  holding a JSON array of A2UI v1.0 messages.
+  holding a JSON array of A2UI messages, each with "version":"1.0" (ADR 0058). The app also draws cards
+  that leave the version out or write it as "v1.0".
 ~~~a2ui
 [{"version":"1.0","createSurface":{"surfaceId":"deploy","catalogId":"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json"}},
  {"version":"1.0","updateComponents":{"surfaceId":"deploy","components":[

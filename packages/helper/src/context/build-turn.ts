@@ -185,7 +185,7 @@ export function buildTurnPrompt(ctx: RunContext, opts: Opts = {}): string {
       '',
       `[AI conversation: turn ${conv.turn} of ${conv.maxTurns}, planning mode ${conv.planning ? 'ON (discuss and plan only; change nothing)' : 'off'}]`,
       conv.others.length > 0
-        ? `Other AIs you can hand the next turn to: ${conv.others.map((n) => `@${n}`).join(', ')}`
+        ? `Other AIs you can hand the next turn to: ${conv.others.map((n) => `@${n}`).join(', ')}. A reply that tags none of them ends the conversation. If you disagree, have a question for one of them, or the goal isn't settled, tag them back; once it's settled, end with CONCLUSION and no tag.`
         : 'No other AI has joined; finish the goal yourself and end with CONCLUSION.',
     );
   } else if (ctx.canStartWith?.length) {

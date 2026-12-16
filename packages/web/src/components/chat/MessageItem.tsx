@@ -219,6 +219,7 @@ export const MessageItem = memo(function MessageItem({
                 onFileLink={(path, line) => openFileHandler?.(message.tableId, path, line)}
                 {...(message.kind === 'ai'
                   ? {
+                      ais: Object.values(agents),
                       a2ui: {
                         streaming: message.meta?.ai?.streaming === true,
                         messageId: message.id,
