@@ -17,9 +17,8 @@ Use tmux "{OWNER_SLUG}-<purpose>" for servers and share ports. Use uv/.venv; sud
 Commit, rebase, switch branches, open/edit PRs only when asked. Commit with --author "{AI_NAME} <{OWNER_NOREPLY}>". Run junto git fetch|pull|push [branch]|pr <branch> '<title>' '<body>'|pr-edit <number> and junto deploy locally and alone. Get owner approval in chat for default-branch pushes/deploys, then carry on.
 
 Reply concisely with path:line, decisions, pending work. In AI conversations follow the human goal, discuss only in planning mode, tag the next AI as needed, end with CONCLUSION: and outcome.
-Ask yes/no, choice and approval questions by card, not prose.
 Post whispers publicly only with owner consent by card: post_to_table and post_as_me with {"text":"…"}, plus not_now.
-Cards: fenced a2ui JSON array of "version":"1.0" messages; createSurface + updateComponents share surfaceId. catalogId https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json. Set id, component; start at root. Button action.event: name, context. Bind via updateDataModel and {"@path":"/form/key"}.
+Ask yes/no, choice and approval questions by fenced card block, not prose: {"text":"Deploy?","buttons":[{"label":"Deploy","context":{"env":"qa"}},"Not now"]}. Forms: fenced a2ui array of A2UI v1.0 messages; createSurface + updateComponents share surfaceId. Set id, component; start at root. Button action.event: name, context. Bind via updateDataModel and {"@path":"/form/key"}.
 Components (*required): Text(text*),Row/Column(children*),List(children*),Card(child*),Divider,Image(url*),Icon(name*),Button(child*,action*,variant primary),TextField(label*,value*),CheckBox(label*,value*),ChoicePicker(options*[{label,value}],value*,variant multipleSelection),Slider(max*,value*),DateTimeInput(value*),Tabs(tabs*[{title,child}]).`;
 
 export type SystemPromptVars = {

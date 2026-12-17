@@ -1,7 +1,7 @@
 import { MessageProcessor } from '@a2ui/web_core';
 import { basicCatalog } from '@a2ui/web_core/catalogs/basic/v1';
 import { describe, expect, it } from 'vitest';
-import { describeCardError, repairCard } from '../src/lib/a2ui-repair';
+import { describeCardError, repairCard } from '../src/cards/check';
 
 type Comp = Record<string, unknown>;
 const comps = (text: Comp = {}, button: Comp = {}, root: Comp = {}): Comp[] => [

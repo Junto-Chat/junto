@@ -5,13 +5,16 @@
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./cards": "./src/cards/index.ts",
+    "./cards/check": "./src/cards/check.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run"
   },
   "dependencies": {
+    "@a2ui/web_core": "0.16.1",
     "ulid": "^3.0.2",
     "zod": "^4.6.7"
   }

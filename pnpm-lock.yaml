@@ -124,6 +124,9 @@ importers:
 
   packages/shared:
     dependencies:
+      '@a2ui/web_core':
+        specifier: 0.16.1
+        version: 0.16.1
       ulid:
         specifier: ^3.0.2
         version: 3.0.2

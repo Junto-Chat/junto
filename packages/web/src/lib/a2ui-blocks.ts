@@ -1,37 +1,18 @@
 import type { Message } from '@junto/shared';
+import { cardBlocks, cardMessages, hasCard } from '@junto/shared/cards';
 import { createContext } from 'react';
 
-/** Fenced ```a2ui / ~~~a2ui blocks in a reply (ADR 0029). */
-const FENCE = /^(`{3,}|~{3,})a2ui[^\n]*\n([\s\S]*?)\n\1[ \t]*$/gm;
+export { withCardVersion } from '@junto/shared/cards';
 
-/** The parsed A2UI messages of every fenced card in a reply. */
-function cardMessages(body: string): unknown[] {
-  const out: unknown[] = [];
-  for (const m of body.matchAll(FENCE)) {
-    try {
-      const parsed: unknown = JSON.parse(m[2] ?? '');
-      out.push(...(Array.isArray(parsed) ? (parsed as unknown[]) : [parsed]));
-    } catch {
-      continue;
-    }
-  }
-  return out;
-}
-
-/**
- * AIs sometimes leave a message's version out or write "v1.0"; the renderer only takes "1.0" and
- * would drop the whole card (ADR 0058). Any other version is left for the renderer to judge.
- */
-export function withCardVersion(msg: unknown): unknown {
-  if (!isRec(msg)) return msg;
-  const v = msg.version;
-  return v === undefined || v === 'v1.0' ? { ...msg, version: '1.0' } : msg;
+/** The A2UI messages of every card in a reply (```a2ui, or ```card templates expanded; ADR 0061). */
+function replyMessages(body: string): unknown[] {
+  return cardBlocks(body).flatMap((b) => cardMessages(b.lang, b.source).messages);
 }
 
 /** The surface ids a reply's cards draw (createSurface / updateComponents), in order. */
 export function cardSurfaceIds(body: string): string[] {
   const ids: string[] = [];
-  for (const msg of cardMessages(body)) {
+  for (const msg of replyMessages(body)) {
     if (!msg || typeof msg !== 'object') continue;
     for (const key of ['createSurface', 'updateComponents'] as const) {
       const id = (msg as Record<string, { surfaceId?: unknown } | undefined>)[key]?.surfaceId;
@@ -49,7 +30,7 @@ export function replacedCards(messages: Message[]): Set<string> {
   const latest = new Map<string, string>(); // `${owner}:${surfaceId}` → message id
   const replaced = new Set<string>();
   for (const m of messages) {
-    if (m.kind !== 'ai' || !m.aiOwnerId || !m.body.includes('a2ui')) continue;
+    if (m.kind !== 'ai' || !m.aiOwnerId || !hasCard(m.body)) continue;
     for (const sid of cardSurfaceIds(m.body)) {
       const key = `${m.aiOwnerId}:${sid}`;
       const prev = latest.get(key);
@@ -74,18 +55,9 @@ const isRec = (v: unknown): v is Rec => !!v && typeof v === 'object' && !Array.i
 /** One button on a card: its surface, action and the text on it. */
 export type CardButton = { surfaceId: string; name: string; context: Rec; label: string };
 
-/** Every button in a reply's (or one card source's) A2UI, with its visible label. */
-export function cardButtons(source: string, fenced = true): CardButton[] {
-  let msgs: unknown[];
-  if (fenced) msgs = cardMessages(source);
-  else {
-    try {
-      const parsed: unknown = JSON.parse(source);
-      msgs = Array.isArray(parsed) ? parsed : [parsed];
-    } catch {
-      return [];
-    }
-  }
+/** Every button in a reply's cards (or in one card's A2UI messages), with its visible label. */
+export function cardButtons(source: string | unknown[]): CardButton[] {
+  const msgs = typeof source === 'string' ? replyMessages(source) : source;
   const buttons: CardButton[] = [];
   for (const msg of msgs) {
     const upd = isRec(msg) && isRec(msg.updateComponents) ? msg.updateComponents : undefined;
@@ -173,7 +145,7 @@ export function cardDecisions(messages: Message[]) {
   const byId = new Map(messages.map((m) => [m.id, m]));
   let lastCard: Message | undefined; // for whispers, whose presses aren't replies
   for (const m of messages) {
-    if (m.kind === 'ai' && m.body.includes('a2ui') && cardSurfaceIds(m.body).length > 0) {
+    if (m.kind === 'ai' && hasCard(m.body) && cardSurfaceIds(m.body).length > 0) {
       lastCard = m;
       continue;
     }

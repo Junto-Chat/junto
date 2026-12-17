@@ -1,11 +1,13 @@
+import { MessageProcessor, type ActionPayload } from '@a2ui/web_core';
 import { basicCatalog } from '@a2ui/web_core/catalogs/basic/v1';
-import { withCardVersion } from './a2ui-blocks';
+import { cardBlocks, cardMessages, withCardVersion, type CardBlock, type CardLang } from './index';
 
 /*
  * The renderer is all-or-nothing: one unknown property or style value (a Text with variant "h3")
  * drops every component in the message, so the whole card is blank (ADR 0060). Cards are written by
- * AIs, so small slips are fixed here before drawing. Kept out of a2ui-blocks: it pulls in the catalog,
- * which only loads with the first card.
+ * AIs, so small slips are fixed before drawing. The chat draws cards with drawCard, and the helper
+ * checks a reply's cards with the same code before posting it (ADR 0061). Kept apart from ./index:
+ * it pulls in the renderer core, which the web app only loads with the first card.
  */
 
 type Rec = Record<string, unknown>;
@@ -80,4 +82,36 @@ export function describeCardError(e: unknown): string {
   const inner = isRec(e) && isRec(e.error) ? e.error : e;
   if (inner && typeof inner === 'object' && 'message' in inner) return String(inner.message);
   return typeof inner === 'string' ? inner : 'unknown problem';
+}
+
+/**
+ * A card ready to draw: the processor holding its surfaces, its messages after any template was
+ * expanded, and what is wrong with it (empty when it draws as written, after repairs).
+ */
+export function drawCard(lang: CardLang, source: string, onAction?: (a: ActionPayload) => void) {
+  const errors: string[] = [];
+  const processor = new MessageProcessor([basicCatalog], (a: ActionPayload) => onAction?.(a), {
+    errorHandler: (e: unknown) => errors.push(describeCardError(e)),
+  });
+  const { messages, error } = cardMessages(lang, source);
+  if (error) errors.push(error);
+  for (const m of repairCard(messages)) {
+    for (const e of processor.processMessagesWithErrors([m])) errors.push(describeCardError(e));
+  }
+  // The tree starts at "root": without it the surface exists but draws nothing.
+  for (const s of processor.model.surfacesMap.values())
+    if (!s.componentsModel.get('root') && errors.length === 0)
+      errors.push('no component has the id "root"');
+  if (!error && processor.model.surfacesMap.size === 0 && errors.length === 0)
+    errors.push('it has no createSurface message');
+  // The renderer both returns an error and hands it to the handler.
+  return { processor, messages, errors: [...new Set(errors)] };
+}
+
+/** The cards in a reply that won't draw cleanly, with what is wrong with each. */
+export function brokenCards(body: string): { block: CardBlock; errors: string[] }[] {
+  return cardBlocks(body).flatMap((block) => {
+    const { errors } = drawCard(block.lang, block.source.trim());
+    return errors.length > 0 ? [{ block, errors }] : [];
+  });
 }

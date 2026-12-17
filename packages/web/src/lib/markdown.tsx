@@ -11,7 +11,7 @@ import type { A2uiAction } from '../components/chat/A2uiCard';
 // A2UI cards (proof of concept): loaded only when a reply contains one.
 const A2uiCard = lazy(() => import('../components/chat/A2uiCard'));
 
-/** ```a2ui blocks in AI replies render as interactive cards. */
+/** ```a2ui blocks and ```card templates in AI replies render as interactive cards. */
 export type A2uiOptions = {
   onAction?: (action: A2uiAction) => void;
   streaming?: boolean;
@@ -56,7 +56,14 @@ export function Markdown({
     pre: ({ node, children, ...rest }) => {
       const code = (node as HastNode | undefined)?.children?.[0];
       const cls = code?.properties?.className;
-      if (a2ui && code?.tagName === 'code' && Array.isArray(cls) && cls.includes('language-a2ui')) {
+      const lang = !Array.isArray(cls)
+        ? null
+        : cls.includes('language-a2ui')
+          ? 'a2ui'
+          : cls.includes('language-card')
+            ? 'card'
+            : null;
+      if (a2ui && code?.tagName === 'code' && lang) {
         const source = textOf(code).trim();
         let complete = true;
         try {
@@ -73,6 +80,7 @@ export function Markdown({
             <A2uiCard
               key={source}
               source={source}
+              lang={lang}
               onAction={a2ui.onAction}
               messageId={a2ui.messageId}
             />

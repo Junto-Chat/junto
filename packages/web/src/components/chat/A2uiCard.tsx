@@ -1,7 +1,8 @@
 import { A2uiSurface } from '@a2ui/react';
 import { injectStyles } from '@a2ui/react/styles';
-import { MessageProcessor, type ActionPayload } from '@a2ui/web_core';
-import { basicCatalog } from '@a2ui/web_core/catalogs/basic/v1';
+import type { ActionPayload } from '@a2ui/web_core';
+import type { CardLang } from '@junto/shared/cards';
+import { drawCard } from '@junto/shared/cards/check';
 import { CircleCheck } from 'lucide-react';
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
@@ -11,7 +12,6 @@ import {
   ReplacedCardsContext,
   type CardDecision,
 } from '../../lib/a2ui-blocks';
-import { describeCardError, repairCard } from '../../lib/a2ui-repair';
 import { formatTime } from '../../lib/format';
 import { useApp } from '../../stores/app';
 
@@ -32,10 +32,13 @@ type Local = Omit<CardDecision, 'pressId'>;
 
 export default function A2uiCard({
   source,
+  lang = 'a2ui',
   onAction,
   messageId,
 }: {
   source: string;
+  /** "card" for a template (ADR 0061). */
+  lang?: CardLang;
   onAction?: (action: A2uiAction) => void;
   messageId?: string;
 }) {
@@ -49,10 +52,11 @@ export default function A2uiCard({
     let fn = (_a: ActionPayload) => {};
     return { press: (a: ActionPayload) => fn(a), set: (f: typeof fn) => void (fn = f) };
   });
+  const [state] = useState(() => drawCard(lang, source, (a) => bridge.press(a)));
   useLayoutEffect(() => {
     bridge.set((a: ActionPayload) => {
       const button = matchPress(
-        cardButtons(source, false).filter((b) => b.surfaceId === a.surfaceId),
+        cardButtons(state.messages).filter((b) => b.surfaceId === a.surfaceId),
         { name: a.name, context: a.context ?? null },
       );
       setLocal((l) => ({
@@ -61,28 +65,6 @@ export default function A2uiCard({
       }));
       onAction?.(a);
     });
-  });
-  const [state] = useState(() => {
-    const errors: string[] = [];
-    const processor = new MessageProcessor([basicCatalog], (a: ActionPayload) => bridge.press(a), {
-      errorHandler: (e: unknown) => errors.push(describeCardError(e)),
-    });
-    let messages: unknown[] = [];
-    try {
-      const parsed: unknown = JSON.parse(source);
-      messages = Array.isArray(parsed) ? parsed : [parsed];
-    } catch {
-      errors.push('not valid JSON');
-    }
-    for (const m of repairCard(messages)) {
-      for (const e of processor.processMessagesWithErrors([m])) errors.push(describeCardError(e));
-    }
-    // The tree starts at "root": without it the surface exists but draws nothing.
-    for (const s of processor.model.surfacesMap.values())
-      if (!s.componentsModel.get('root') && errors.length === 0)
-        errors.push('no component has the id "root"');
-    // The renderer both returns an error and hands it to the handler.
-    return { processor, errors: [...new Set(errors)] };
   });
   useEffect(() => {
     if (!stylesInjected) {

@@ -18,6 +18,7 @@ import { agentEnv } from '../keys';
 import { providerFor, type Provider } from '../providers';
 import type { AgentEvent, Launch, ResultEvent } from '../providers/types';
 import { buildTurnPrompt } from '../context/build-turn';
+import { applyCardFixes, brokenCards, cardFixPrompt } from './card-check';
 import { HANDOFF_PROMPT } from '../prompts/handoff';
 import { promptHash, renderSystemPrompt, withCharacter } from '../prompts/system';
 
@@ -223,16 +224,46 @@ export class RunManager {
       summary: 'instructions updated: summarising the previous session',
       status: 'running',
     });
+    const summary = await this.sideTurn(
+      req,
+      ctx,
+      systemPrompt,
+      state,
+      ctx.session.claudeSessionId!,
+      HANDOFF_PROMPT,
+    );
+    this.ev('ai.run.activity', {
+      ...entry,
+      summary: summary
+        ? 'instructions updated: summarised the previous session, starting a fresh one'
+        : 'instructions updated: could not summarise the previous session, starting a fresh one',
+      status: summary ? 'done' : 'error',
+    });
+    return summary;
+  }
+
+  /**
+   * A turn in an existing session whose output isn't streamed to the chat: its text, or null. Used for
+   * the handoff summary (ADR 0035) and card fixes (ADR 0061).
+   */
+  private async sideTurn(
+    req: Requested,
+    ctx: RunContext,
+    systemPrompt: string,
+    state: RunState,
+    sessionId: string,
+    prompt: string,
+  ): Promise<string | null> {
     const cwd = this.scratchDir(req, ctx);
     const l = await this.launch(state, {
-      sessionId: ctx.session.claudeSessionId!,
+      sessionId,
       resume: true,
       systemPrompt,
       alias: ctx.sshAlias,
       hookCommand: this.d.hookCommand,
       ...this.modelOptions(req),
       cwd,
-      prompt: HANDOFF_PROMPT,
+      prompt,
     });
     const child = spawn(this.commandFor(state.provider, l), l.args, {
       cwd,
@@ -242,7 +273,7 @@ export class RunManager {
     });
     state.child = child;
     child.stdin?.on('error', () => {});
-    child.stdin?.end(l.stdin ?? HANDOFF_PROMPT);
+    child.stdin?.end(l.stdin ?? prompt);
     child.stderr!.resume();
     const texts: string[] = [];
     let final: string | null = null;
@@ -258,15 +289,52 @@ export class RunManager {
       child.on('close', () => resolve());
       child.on('error', () => resolve());
     });
-    const summary = (texts.join('\n\n').trim() || final || '').trim() || null;
+    return (texts.join('\n\n').trim() || final || '').trim() || null;
+  }
+
+  /**
+   * ADR 0061: the reply's cards are checked before it is posted. A broken one gets one fix turn that
+   * returns only the card, swapped into the reply; if that fails too the reply goes out as it was.
+   */
+  private async checkCards(
+    req: Requested,
+    ctx: RunContext,
+    systemPrompt: string,
+    state: RunState,
+    sessionId: string,
+    text: string,
+  ): Promise<string> {
+    const broken = brokenCards(text);
+    if (broken.length === 0) return text;
+    const entry = { runId: req.runId, activityId: `cards-${req.runId}`, kind: 'tool' as const };
+    const why = broken
+      .flatMap((b) => b.errors)
+      .join('; ')
+      .slice(0, 300);
     this.ev('ai.run.activity', {
       ...entry,
-      summary: summary
-        ? 'instructions updated: summarised the previous session, starting a fresh one'
-        : 'instructions updated: could not summarise the previous session, starting a fresh one',
-      status: summary ? 'done' : 'error',
+      summary: `card check: ${why}. Asking for a fixed card`,
+      status: 'running',
     });
-    return summary;
+    const reply = await this.sideTurn(
+      req,
+      ctx,
+      systemPrompt,
+      state,
+      sessionId,
+      cardFixPrompt(broken),
+    );
+    const fixed = reply && !state.cancelled ? applyCardFixes(text, broken, reply) : null;
+    const left = fixed ? brokenCards(fixed).length : broken.length;
+    this.ev('ai.run.activity', {
+      ...entry,
+      summary:
+        left === 0
+          ? `card check: fixed (${why})`
+          : `card check: couldn't fix every card, posting as is (${why})`,
+      status: left === 0 ? 'done' : 'error',
+    });
+    return fixed ?? text;
   }
 
   /** ADR 0050: upload the files the agent made this turn (Codex's images), to attach to its reply. */
@@ -536,6 +604,16 @@ export class RunManager {
         (await state.provider.readContextTokens?.(cwd, completedSession).catch(() => undefined));
       const measured =
         contextTokens !== undefined && Number.isSafeInteger(contextTokens) && contextTokens > 0;
+      const reply = handoff
+        ? texts.at(-1)?.trim() || result.result || ''
+        : await this.checkCards(
+            req,
+            ctx,
+            systemPrompt,
+            state,
+            completedSession,
+            texts.at(-1)?.trim() || result.result || '',
+          );
       const attachmentIds = await this.uploadMade(req, ctx, state, cwd, startedAt);
       if (state.cancelled) {
         this.ev('ai.run.failed', { runId: req.runId, error: 'cancelled' });
@@ -546,7 +624,7 @@ export class RunManager {
         runId: req.runId,
         // The final reply is the agent's last stretch of text: the earlier ones were already posted as
         // their own messages, in order (ADR 0046).
-        text: texts.at(-1)?.trim() || result.result || '',
+        text: reply,
         claudeSessionId: completedSession,
         usage: {
           ...(result.costUsd !== undefined ? { costUsd: result.costUsd } : {}),
